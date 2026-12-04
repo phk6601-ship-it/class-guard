@@ -47,32 +47,43 @@ jobs:
         with:
           gradle-version: '8.9'
 
-      - name: 학교 서명키 준비 (처음 한 번만 만들어요)
+      - name: 학교 서명키 준비 (비밀값 APP_KEY_PASSWORD로 잠가서 보관)
         if: steps.check.outputs.ok == 'true'
         working-directory: .
         env:
-          KS_B64: ${{ secrets.KEYSTORE_B64 }}
-          KS_PASS: ${{ secrets.KEYSTORE_PASS }}
+          PW: ${{ secrets.APP_KEY_PASSWORD }}
         run: |
-          if [ -n "$KS_B64" ] && [ -n "$KS_PASS" ]; then
-            echo "$KS_B64" | base64 -d > "$RUNNER_TEMP/private.jks"
-            { echo "KEYSTORE_FILE=$RUNNER_TEMP/private.jks"; echo "KEYSTORE_PASS=$KS_PASS"; echo "KEYSTORE_ALIAS=classguard"; } >> "$GITHUB_ENV"
-            echo "비공개 서명키(깃허브 비밀값)로 서명합니다."
-            exit 0
+          if [ -z "$PW" ]; then
+            echo "::error title=비밀값이 없어요::Settings → Secrets and variables → Actions → New repository secret 에서 이름 APP_KEY_PASSWORD 로 비밀번호(8자 이상)를 먼저 만들어 주세요. 만든 뒤 Actions에서 Re-run jobs 를 누르면 돼요."
+            exit 1
           fi
-          KS=TabletCheck/app/school-key.jks
-          if [ ! -f "$KS" ]; then
-            keytool -genkeypair -v -keystore "$KS" -alias school -keyalg RSA -keysize 2048 -validity 20000 \
-              -storepass classguard-school -keypass classguard-school \
-              -dname "CN=Class Guard ${{ github.repository_owner }}, O=School, C=KR"
+          if [ ${#PW} -lt 8 ]; then
+            echo "::error title=비밀번호가 너무 짧아요::APP_KEY_PASSWORD 는 8자 이상이어야 해요. 비밀값을 다시 만들어 주세요."
+            exit 1
+          fi
+          ENC=TabletCheck/app/school-key.enc
+          KS="$RUNNER_TEMP/school-key.jks"
+          if [ -f "$ENC" ]; then
+            if ! openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -in "$ENC" -out "$KS" -pass env:PW 2>/dev/null; then
+              echo "::error title=비밀번호가 처음과 달라요::APP_KEY_PASSWORD 가 처음 앱을 만들 때와 달라요. 처음 비밀번호로 다시 만들어 주세요. (잊어버렸다면 안내서의 「비밀번호를 잊어버렸어요」를 보세요)"
+              exit 1
+            fi
+            if ! keytool -list -keystore "$KS" -storepass "$PW" >/dev/null 2>&1; then
+              echo "::error title=비밀번호가 처음과 달라요::APP_KEY_PASSWORD 가 처음 앱을 만들 때와 달라요. 처음 비밀번호로 다시 만들어 주세요."
+              exit 1
+            fi
+          else
+            keytool -genkeypair -keystore "$KS" -storetype JKS -alias school -keyalg RSA -keysize 2048 -validity 20000 \
+              -storepass "$PW" -keypass "$PW" -dname "CN=Class Guard ${{ github.repository_owner }}, O=School, C=KR"
+            openssl enc -aes-256-cbc -pbkdf2 -iter 200000 -salt -in "$KS" -out "$ENC" -pass env:PW
             git config user.name "github-actions[bot]"
             git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-            git add "$KS"
-            git commit -m "학교 서명키 만들기 [skip ci]"
+            git add "$ENC"
+            git commit -m "학교 서명키 만들기 (비밀번호로 잠김) [skip ci]"
             git push
-            echo "이 학교 전용 서명키를 처음 만들었어요."
+            echo "이 학교 전용 서명키를 만들어 비밀번호로 잠가 두었어요."
           fi
-          { echo "KEYSTORE_FILE=$GITHUB_WORKSPACE/$KS"; echo "KEYSTORE_PASS=classguard-school"; echo "KEYSTORE_ALIAS=school"; } >> "$GITHUB_ENV"
+          { echo "KEYSTORE_FILE=$KS"; echo "KEYSTORE_PASS=$PW"; echo "KEYSTORE_ALIAS=school"; } >> "$GITHUB_ENV"
 
       - name: 학생 앱 빌드
         if: steps.check.outputs.ok == 'true'
