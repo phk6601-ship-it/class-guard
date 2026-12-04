@@ -1,0 +1,1691 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>수업 관리 · 선생님</title>
+<meta name="theme-color" content="#1d4ed8">
+<link rel="manifest" href="manifest.webmanifest">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+<style>
+  :root {
+    --bg:#f4f6fa; --card:#fff; --line:#e3e7ee; --text:#18212f; --sub:#667085;
+    --blue:#1d4ed8; --blue-soft:#e8efff; --green:#15803d; --green-soft:#e7f6ec;
+    --orange:#b45309; --orange-soft:#fff4e0; --red:#c4302b; --red-soft:#fdecea; --gray:#98a2b3;
+    --r:14px;
+  }
+  * { box-sizing:border-box; }
+  html,body { margin:0; background:var(--bg); color:var(--text); font-family:"Pretendard","Malgun Gothic",system-ui,-apple-system,sans-serif; }
+  button { white-space:nowrap; font:inherit; cursor:pointer; border:1px solid var(--line); background:#fff; color:var(--text); border-radius:10px; padding:9px 14px; }
+  button:disabled { opacity:.45; cursor:default; }
+  button.primary { background:var(--blue); border-color:var(--blue); color:#fff; font-weight:700; }
+  button.danger { background:var(--red); border-color:var(--red); color:#fff; font-weight:700; }
+  button.ghost { background:transparent; }
+  input, select, textarea { font:inherit; border:1px solid var(--line); border-radius:10px; padding:9px 12px; background:#fff; color:var(--text); }
+  .hidden { display:none !important; }
+  .center { min-height:100vh; display:flex; align-items:center; justify-content:center; padding:20px; }
+  .panel { background:var(--card); border:1px solid var(--line); border-radius:var(--r); padding:28px; max-width:520px; width:100%; }
+  .panel h1 { margin:0 0 8px; font-size:24px; }
+  .panel p { color:var(--sub); line-height:1.6; }
+  .muted { color:var(--sub); }
+
+  /* 상단 */
+  header { position:sticky; top:0; z-index:10; display:flex; align-items:center; gap:10px; flex-wrap:wrap;
+    padding:10px 18px; background:#fff; border-bottom:1px solid var(--line); }
+  header .brand { font-weight:800; font-size:18px; margin-right:6px; }
+  .tabs { display:flex; gap:6px; flex-wrap:wrap; }
+  .tab { padding:7px 14px; border-radius:999px; background:#f2f4f7; border:1px solid transparent; font-weight:700; }
+  .tab.on { background:var(--blue); color:#fff; }
+  .tab small { font-weight:500; margin-left:4px; opacity:.85; }
+  .spacer { flex:1; }
+  .me { color:var(--sub); font-size:14px; }
+
+  main { padding:16px 18px 40px; }
+
+  /* 수업 없음 */
+  .hero { background:#fff; border:1px solid var(--line); border-radius:var(--r); padding:28px; display:flex; gap:24px; align-items:center; flex-wrap:wrap; }
+  .hero h2 { margin:0 0 6px; font-size:26px; }
+  .hero .big { font-size:20px; padding:16px 28px; border-radius:14px; }
+  .roster-table { width:100%; border-collapse:collapse; margin-top:16px; background:#fff; border-radius:var(--r); overflow:hidden; border:1px solid var(--line); }
+  .roster-table th, .roster-table td { padding:9px 12px; border-bottom:1px solid var(--line); text-align:left; font-size:14px; }
+  .roster-table th { background:#f8fafc; color:var(--sub); font-weight:600; }
+
+  /* 수업 중 */
+  .controls { background:#fff; border:1px solid var(--line); border-radius:var(--r); padding:12px 14px; display:flex; flex-direction:column; gap:10px; }
+  .controls .crow { display:flex; flex-wrap:wrap; gap:10px; align-items:center; }
+  .timer { font-weight:800; font-size:18px; font-variant-numeric:tabular-nums; }
+  .toggle { display:inline-flex; align-items:center; gap:8px; font-weight:700; }
+  .toggle.on { background:var(--red-soft); border-color:var(--red); color:var(--red); }
+  .toggle.lock.on { background:var(--red); color:#fff; }
+  .linkbox { display:flex; gap:6px; flex:1; min-width:300px; }
+  .tips { font-size:13px; color:var(--sub); line-height:1.6; background:#f8fafc; border-radius:10px; padding:7px 12px; }
+  .tips b { color:var(--text); }
+  .help h3 { margin:18px 0 6px; font-size:17px; }
+  .help ul { margin:0; padding-left:20px; line-height:1.8; }
+  .linkbox input { flex:1; }
+  .layout { display:grid; grid-template-columns:minmax(0,1fr) 320px; gap:14px; margin-top:14px; }
+  @media (max-width:1100px) { .layout { grid-template-columns:1fr; } }
+  .summary { display:flex; gap:14px; flex-wrap:wrap; margin:0 0 10px; font-size:14px; color:var(--sub); }
+  .summary b { color:var(--text); }
+
+  .grid { display:grid; grid-template-columns:repeat(auto-fill, minmax(190px, 1fr)); gap:10px; }
+  .card { background:#fff; border:2px solid var(--line); border-radius:var(--r); overflow:hidden; cursor:zoom-in; position:relative; }
+  .card.ok { border-color:#cfe9d8; }
+  .card.warn { border-color:#f5c98a; background:var(--orange-soft); }
+  .card.bad { border-color:#f0a19c; background:var(--red-soft); }
+  .card.sel { outline:3px solid var(--blue); outline-offset:-1px; }
+  .card .shot { aspect-ratio:16/10; background:#0f172a; display:flex; align-items:center; justify-content:center; color:#64748b; font-size:13px; }
+  .card .shot img { width:100%; height:100%; object-fit:contain; display:block; }
+  .card.bad .shot img { opacity:.35; }
+  .card .info { padding:8px 10px; }
+  .card .row1 { display:flex; align-items:center; gap:6px; }
+  .card .num { font-weight:800; }
+  .card .name { font-weight:700; flex:1; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .dot { width:10px; height:10px; border-radius:50%; background:var(--gray); flex:none; }
+  .ok .dot { background:var(--green); } .warn .dot { background:#f59e0b; } .bad .dot { background:var(--red); }
+  .card .app { font-size:13px; color:var(--sub); margin-top:3px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .badges { display:flex; flex-wrap:wrap; gap:4px; margin-top:5px; }
+  .badge { font-size:11px; padding:2px 7px; border-radius:999px; background:#f2f4f7; color:var(--sub); }
+  .badge.o { background:#ffe9c7; color:var(--orange); } .badge.r { background:#fbd5d2; color:var(--red); }
+  .card .pick { position:absolute; top:6px; left:6px; width:22px; height:22px; accent-color:var(--blue); cursor:pointer; }
+
+  .side { background:#fff; border:1px solid var(--line); border-radius:var(--r); padding:12px; max-height:calc(100vh - 210px); overflow:auto; position:sticky; top:140px; }
+  .side h3 { margin:2px 0 10px; font-size:16px; }
+  .ev { padding:7px 4px; border-bottom:1px dashed var(--line); font-size:13.5px; line-height:1.45; }
+  .ev time { color:var(--gray); font-size:12px; margin-right:6px; font-variant-numeric:tabular-nums; }
+  .ev.hot { background:#fff7ed; }
+
+  /* 모달 */
+  .modal { position:fixed; inset:0; background:rgba(15,23,42,.6); z-index:50; display:flex; align-items:center; justify-content:center; padding:20px; }
+  .sheet { background:#fff; border-radius:18px; width:min(1100px, 100%); max-height:92vh; overflow:auto; padding:18px 20px; }
+  .sheet h2 { margin:0; font-size:20px; }
+  .sheet .top { display:flex; align-items:center; gap:10px; margin-bottom:12px; }
+  .live-img { width:100%; max-height:72vh; object-fit:contain; background:#0f172a; border-radius:12px; display:block; }
+  .admin-tabs { display:flex; gap:6px; flex-wrap:wrap; margin-bottom:14px; }
+  .admin-tabs button.on { background:var(--blue-soft); border-color:var(--blue); color:var(--blue); font-weight:700; }
+  .form-row { display:flex; gap:8px; flex-wrap:wrap; align-items:center; margin:8px 0; }
+  .list-item { display:flex; align-items:center; gap:10px; padding:8px 0; border-bottom:1px solid var(--line); }
+  .list-item .grow { flex:1; }
+  textarea.roster { width:100%; height:300px; font-family:ui-monospace,Consolas,monospace; }
+  .guide { line-height:1.8; }
+  .guide ol { padding-left:22px; }
+  #qr { padding:10px; background:#fff; display:inline-block; border:1px solid var(--line); border-radius:12px; }
+
+  .card.hand { border-color:#f59e0b; box-shadow:0 0 0 3px #fde68a; animation:pulse 1.2s ease-in-out infinite; }
+  @keyframes pulse { 50% { box-shadow:0 0 0 7px #fde68a; } }
+  .handbadge { position:absolute; top:6px; right:6px; background:#f59e0b; color:#fff; font-weight:800; border-radius:999px; padding:3px 10px; font-size:13px; cursor:pointer; border:none; }
+  .roster-table tr.stale td { background:var(--red-soft); }
+  .roster-table tr.none td { color:var(--gray); }
+  .alertline { margin:12px 0 0; padding:10px 14px; border-radius:12px; background:var(--red-soft); color:var(--red); font-weight:700; }
+  table.report { width:100%; border-collapse:collapse; font-size:14px; }
+  table.report th, table.report td { border:1px solid var(--line); padding:6px 8px; text-align:center; }
+  table.report th { background:#f8fafc; }
+  table.report td.l { text-align:left; }
+  table.report td.hot { background:#fff4e0; font-weight:700; }
+  .applist { display:grid; grid-template-columns:repeat(auto-fill,minmax(220px,1fr)); gap:6px 14px; max-height:46vh; overflow:auto; border:1px solid var(--line); border-radius:12px; padding:10px; }
+  .applist label { display:flex; gap:8px; align-items:center; font-size:14px; }
+  .applist small { color:var(--gray); }
+  #presenter { position:fixed; inset:0; background:#000; z-index:80; display:flex; align-items:center; justify-content:center; cursor:pointer; }
+  #presenter img { max-width:100vw; max-height:100vh; object-fit:contain; }
+  #presenter .pname { position:absolute; left:20px; top:16px; color:#fff; font-size:26px; font-weight:800; text-shadow:0 2px 8px #000; }
+  #presenter .phint { position:absolute; right:20px; bottom:14px; color:#cbd5e1; font-size:15px; }
+  .subgrid { display:grid; grid-template-columns:repeat(auto-fill,minmax(170px,1fr)); gap:10px; max-height:60vh; overflow:auto; }
+  .subcell { border:1px solid var(--line); border-radius:12px; padding:8px; background:#fff; }
+  .subcell.none { background:#f8fafc; color:var(--gray); }
+  .subcell .sh { display:flex; justify-content:space-between; font-weight:700; font-size:14px; margin-bottom:6px; }
+  .subcell .thumbs { display:flex; gap:4px; flex-wrap:wrap; }
+  .subcell img { width:72px; height:72px; object-fit:cover; border-radius:8px; cursor:zoom-in; border:1px solid var(--line); }
+  .subbadge { font-size:11px; padding:2px 7px; border-radius:999px; background:#ccfbf1; color:#0f766e; }
+  .viewimg { width:100%; max-height:76vh; object-fit:contain; background:#0f172a; border-radius:12px; display:block; }
+  #toast { position:fixed; left:50%; bottom:24px; transform:translateX(-50%); background:#111827; color:#fff; padding:12px 18px; border-radius:12px; z-index:60; font-size:14px; max-width:90vw; }
+  .setup-warn { background:var(--orange-soft); color:var(--orange); padding:12px 16px; border-radius:12px; margin-bottom:12px; font-weight:600; }
+
+  @media print {
+    body.printing * { visibility:hidden; }
+    body.printing .print-target, body.printing .print-target * { visibility:visible; }
+    body.printing .print-target { position:absolute; left:0; top:0; width:100%; }
+    .noprint { display:none !important; }
+  }
+</style>
+</head>
+<body>
+
+<!-- 로그인 -->
+<div id="vLogin" class="center hidden">
+  <div class="panel">
+    <h1>수업 관리 · 선생님</h1>
+    <p>등록된 선생님 구글 계정으로 로그인하면 수업 중인 반 학생들의 태블릿을 관리할 수 있어요.</p>
+    <div id="cfgWarn" class="setup-warn hidden">아직 설정이 끝나지 않았어요.<br>깃허브 저장소의 <b>school-setup.js</b> 파일에 파이어베이스 설정을 붙여 넣고 저장해 주세요. 저장하고 1~2분 뒤 이 화면을 새로고침하면 돼요.</div>
+    <button class="primary" id="btnLogin">Google로 로그인</button>
+    <p id="loginErr" style="color:var(--red)"></p>
+  </div>
+</div>
+
+<!-- 처음 관리자 등록 -->
+<div id="vOwner" class="center hidden">
+  <div class="panel">
+    <h1>👋 처음 오셨네요!</h1>
+    <p>이 학교 수업 관리 사이트에 아직 관리자가 없어요.<br>지금 로그인한 계정을 <b>관리자</b>로 등록할까요?</p>
+    <p><b id="ownerEmail"></b></p>
+    <p class="muted">관리자는 명단 넣기, 선생님 추가, 비밀번호 바꾸기를 할 수 있어요. 한 번 정하면 다른 사람이 가져갈 수 없어요.</p>
+    <button class="primary" id="btnOwner">네, 제가 관리자예요</button>
+    <button id="btnLogout3">다른 계정으로 로그인</button>
+    <p id="ownerErr" style="color:var(--red)"></p>
+  </div>
+</div>
+
+<!-- 등록 안 된 계정 -->
+<div id="vDenied" class="center hidden">
+  <div class="panel">
+    <h1>등록되지 않은 계정이에요</h1>
+    <p>관리 선생님께 아래 이메일을 알려 주시고 「선생님 관리」에 추가해 달라고 해 주세요.</p>
+    <p><b id="deniedEmail"></b></p>
+    <button id="btnLogout2">다른 계정으로 로그인</button>
+  </div>
+</div>
+
+<!-- 메인 -->
+<div id="vApp" class="hidden">
+  <header>
+    <span class="brand">수업 관리</span>
+    <div class="tabs" id="tabs"></div>
+    <span class="spacer"></span>
+    <span class="me" id="meName"></span>
+    <button id="btnSound" title="알림 소리: 누를 때마다 바뀌어요">🔔 소리: 중요한 것만</button>
+    <button id="btnHelp">❓ 사용법</button>
+    <button id="btnAdmin" class="hidden">⚙️ 관리</button>
+    <button id="btnLogout" class="ghost">로그아웃</button>
+  </header>
+
+  <main>
+    <!-- 수업 없음 -->
+    <section id="secIdle" class="hidden">
+      <div class="hero">
+        <div style="flex:1;min-width:260px">
+          <h2 id="idleTitle"></h2>
+          <div class="muted">「수업 시작」은 유튜브·AI를 차단한 상태로, 「관찰만 하기」는 막지 않고 화면과 사용 앱만 보면서 시작해요. 어느 쪽이든 수업 중에 버튼으로 바꿀 수 있고, 50분이 지나면 자동으로 끝나요.</div>
+        </div>
+        <div style="display:flex;flex-direction:column;gap:8px;align-items:stretch">
+          <button class="primary big" id="btnStart">▶ 수업 시작</button>
+          <button class="big" id="btnObserve" title="유튜브·AI를 막지 않고, 화면과 사용 앱만 봐요">👀 관찰만 하기로 시작</button>
+        </div>
+      </div>
+      <div id="idleAlert" class="alertline hidden"></div>
+      <div class="form-row"><button id="btnLastReport" class="hidden">📋 지난 수업 기록 보기</button><button id="btnPastSubs">📥 지난 제출물 (7일)</button></div>
+      <table class="roster-table">
+        <thead><tr><th>번호</th><th>이름</th><th>태블릿</th><th>마지막 확인</th></tr></thead>
+        <tbody id="idleRoster"></tbody>
+      </table>
+    </section>
+
+    <!-- 다른 선생님 수업 중 -->
+    <section id="secOther" class="hidden">
+      <div class="hero">
+        <div style="flex:1;min-width:260px">
+          <h2 id="otherTitle"></h2>
+          <div class="muted" id="otherSub"></div>
+        </div>
+        <button class="big" id="btnTakeover">제가 이어받기</button>
+      </div>
+    </section>
+
+    <!-- 내 수업 중 -->
+    <section id="secLive" class="hidden">
+      <div class="controls">
+        <div class="crow">
+          <span class="timer" id="timer">--:--</span>
+          <button id="btnExtend" title="수업 시간 10분 늘리기">+10분</button>
+          <button class="toggle lock" id="tgLock">🔒 전체 잠금</button>
+          <button class="toggle" id="tgYt">유튜브 차단</button>
+          <button class="toggle" id="tgAi">AI 차단</button>
+          <button class="toggle" id="tgGame">🎮 게임 차단</button>
+          <button class="toggle" id="tgAllow" title="선생님이 고른 앱만 쓸 수 있게 해요">✅ 허용 앱만</button>
+          <button class="toggle" id="tgHand" title="켜면 학생 태블릿 오른쪽에 ✋ 질문 버튼이 떠요">✋ 질문 받기</button>
+          <button class="toggle" id="tgSub" title="켜면 학생 태블릿 오른쪽에 📤 제출 버튼이 떠요">📤 제출 받기</button>
+          <span class="spacer"></span>
+          <button id="btnCapReq" title="화면 공유를 허용하지 않은 학생에게 다시 요청">📸 화면 공유 다시 요청</button>
+          <button class="danger" id="btnEnd">수업 종료</button>
+        </div>
+        <div class="crow">
+          <div class="linkbox">
+            <input id="linkUrl" placeholder="학생 태블릿에서 바로 열 주소 (예: https://...)">
+            <button id="btnLinkAll" class="primary">🔗 전체에 열기</button>
+            <button id="btnLinkSel">선택 학생에게</button>
+          </div>
+          <button class="toggle" id="tgFocus" title="학생이 다른 앱으로 나가면 보낸 링크 화면으로 되돌려요">🎯 집중 모드</button>
+          <button id="btnMsg" title="선택한 학생(없으면 전체) 태블릿에 메시지를 6초 동안 크게 띄워요">💬 메시지 보내기</button>
+          <button id="btnFile" title="이미지·PDF를 학생 태블릿에 바로 띄워요 (10MB까지)">📎 자료 보내기</button>
+          <button id="btnSubs" title="학생들이 보낸 과제 사진">📥 제출함</button>
+          <input type="file" id="fileInput" accept="image/*,application/pdf" class="hidden">
+        </div>
+        <div class="tips">
+          💡 <b>유튜브 링크</b>는 유튜브를 차단 중이어도 열려요 · <b>🎯 집중 모드</b>를 켜면 다른 앱으로 나간 학생을 보낸 링크로 되돌려요 · 창을 닫은 학생이 있으면 <b>같은 링크를 다시 보내면</b> 돼요 · 몇 명만 보내려면 칸 왼쪽 위 ☐ 체크
+        </div>
+      </div>
+      <div class="layout">
+        <div>
+          <div class="summary" id="summary"></div>
+          <div class="grid" id="grid"></div>
+        </div>
+        <aside class="side">
+          <h3>알림</h3>
+          <div id="events"><div class="muted" style="font-size:13px">수업 중 차단·끊김 같은 일이 생기면 여기에 떠요.</div></div>
+        </aside>
+      </div>
+    </section>
+  </main>
+</div>
+
+<!-- 실시간 보기 -->
+<div id="mLive" class="modal hidden">
+  <div class="sheet">
+    <div class="top">
+      <h2 id="liveTitle"></h2>
+      <span class="muted" id="liveSub">실시간 보기 · 1초마다 갱신</span>
+      <span class="spacer"></span>
+      <button id="btnPresent" class="primary" style="font-size:16px">📺 크게 띄우기 (TV)</button>
+      <button id="btnLiveClose">닫기</button>
+    </div>
+    <div class="form-row" id="liveMsgRow">
+      <span class="muted">이 학생에게:</span>
+    </div>
+    <div id="liveNoCap" class="hidden" style="margin:10px 0;padding:14px 16px;border-radius:12px;background:#fff7ed;border:1px solid #fdba74;display:flex;gap:12px;align-items:center;flex-wrap:wrap">
+      <span style="font-weight:700;color:#9a3412">이 학생은 화면 공유가 꺼져 있어서 화면이 보이지 않아요.</span>
+      <button id="btnLiveCapReq" class="primary">📸 화면 공유 요청 보내기</button>
+      <span class="muted" style="font-size:13px">학생 태블릿에 창이 뜨면 「전체 화면 → 시작」을 누르게 해 주세요.</span>
+    </div>
+    <img id="liveImg" class="live-img" alt="">
+    <div class="muted" style="margin-top:8px;font-size:13px">학생 태블릿에는 「👀 선생님이 화면을 보고 있어요」가 표시돼요. 닫으면 바로 평소(10초 사진)로 돌아가요.</div>
+  </div>
+</div>
+
+<!-- 발표 모드 -->
+<div id="presenter" class="hidden"><img id="presImg" alt=""><div class="pname" id="presName"></div><div class="phint">화면을 누르거나 ESC를 누르면 돌아가요</div></div>
+
+<!-- 허용 앱 고르기 -->
+<div id="mAllow" class="modal hidden">
+  <div class="sheet" style="max-width:860px">
+    <div class="top">
+      <h2>✅ 허용할 앱 고르기</h2>
+      <span class="spacer"></span>
+      <button id="btnAllowClose">닫기</button>
+    </div>
+    <p class="muted">체크한 앱만 쓸 수 있고, 나머지 앱은 열면 바로 튕겨요. 「수업 관리」, 홈 화면, 선생님이 보낸 링크는 항상 열려요.<br>목록은 이 반 태블릿들에 깔린 앱이에요(숫자는 그 앱이 있는 태블릿 수). 고른 내용은 다음 수업에도 기억해요.</p>
+    <div class="form-row"><button id="btnAllowBrowsers">🌐 인터넷 앱만 빠르게 선택</button><button id="btnAllowNone">모두 해제</button></div>
+    <div class="applist" id="allowList"></div>
+    <div class="form-row"><button class="primary" id="btnAllowSave">이 앱들만 허용하기</button><span class="muted" id="allowInfo"></span></div>
+  </div>
+</div>
+
+<!-- 수업 기록 -->
+<div id="mReport" class="modal hidden">
+  <div class="sheet">
+    <div class="top noprint">
+      <h2>📋 수업 기록</h2>
+      <span class="spacer"></span>
+      <button id="btnReportCsv">⬇ 엑셀로 저장 (CSV)</button>
+      <button id="btnReportPrint">🖨 인쇄</button>
+      <button id="btnReportClose" class="primary">닫기</button>
+    </div>
+    <div class="print-target-report" id="reportBody"></div>
+  </div>
+</div>
+
+<!-- 제출함 -->
+<div id="mSubs" class="modal hidden">
+  <div class="sheet">
+    <div class="top">
+      <h2 id="subsTitle">📥 제출함</h2>
+      <span class="spacer"></span>
+      <button id="btnSubsZip" class="primary">⬇ 전체 내려받기 (zip)</button>
+      <button id="btnSubsClose">닫기</button>
+    </div>
+    <p class="muted" id="subsInfo"></p>
+    <div class="subgrid" id="subsGrid"></div>
+  </div>
+</div>
+
+<!-- 제출물 크게 보기 -->
+<div id="mView" class="modal hidden" style="z-index:60">
+  <div class="sheet">
+    <div class="top">
+      <h2 id="viewTitle"></h2>
+      <span class="spacer"></span>
+      <button id="btnViewDown">⬇ 내려받기</button>
+      <button id="btnViewClose" class="primary">닫기</button>
+    </div>
+    <img id="viewImg" class="viewimg" alt="">
+  </div>
+</div>
+
+<!-- 지난 제출물 -->
+<div id="mPast" class="modal hidden">
+  <div class="sheet" style="max-width:640px">
+    <div class="top">
+      <h2>📥 지난 제출물</h2>
+      <span class="spacer"></span>
+      <button id="btnPastClose">닫기</button>
+    </div>
+    <p class="muted">이 반에서 최근 7일 동안 받은 제출물이에요. 7일이 지나면 자동으로 지워지니 필요한 건 내려받아 두세요.</p>
+    <div id="pastList"></div>
+  </div>
+</div>
+
+<!-- 메시지 보내기 -->
+<div id="mMsg" class="modal hidden">
+  <div class="sheet" style="max-width:620px">
+    <div class="top">
+      <h2>💬 메시지 보내기</h2>
+      <span class="spacer"></span>
+      <button id="btnMsgClose">닫기</button>
+    </div>
+    <p class="muted" id="msgTarget"></p>
+    <div class="form-row" id="msgPresets"></div>
+    <div class="form-row">
+      <input id="msgText" maxlength="60" placeholder="직접 쓰기 (60자 이내)" style="flex:1">
+      <button class="primary" id="btnMsgSend">보내기</button>
+    </div>
+    <p class="muted" style="font-size:13px">학생 태블릿 화면 가득 6초 동안 떠요. 잠금 중인 태블릿에는 뜨지 않아요.</p>
+  </div>
+</div>
+
+<!-- 사용법 -->
+<div id="mHelp" class="modal hidden">
+  <div class="sheet help">
+    <div class="top">
+      <h2>❓ 사용법</h2>
+      <span class="spacer"></span>
+      <button id="btnHelpClose" class="primary">닫기</button>
+    </div>
+    <h3>수업 시작·종료</h3>
+    <ul>
+      <li>위쪽 탭에서 반(6-1~6-5)을 고르고 <b>▶ 수업 시작</b>(유튜브·AI 차단) 또는 <b>👀 관찰만 하기로 시작</b>(막지 않고 보기만)</li>
+      <li>태블릿이 연결되기까지 <b>최대 30초</b> 걸려요. 칸이 🟢로 바뀌면 연결된 거예요.</li>
+      <li><b>수업 종료</b>를 누르면 차단·잠금이 모두 풀리고 화면 사진은 지워져요. 깜빡해도 <b>50분 뒤 자동 종료</b> (+10분으로 연장 가능)</li>
+      <li>다른 선생님이 수업 중인 반은 탭에 🟢 표시가 있어요.</li>
+    </ul>
+    <h3>잠금·차단</h3>
+    <ul>
+      <li><b>🔒 전체 잠금</b>: 모든 태블릿 화면을 덮어요. 잠금 화면에 보여 줄 말을 적을 수 있어요. 다시 누르면 풀려요.</li>
+      <li><b>유튜브 차단 / AI 차단</b>: 눌러서 차단↔허용을 바꿔요. 2초 안에 반영돼요.</li>
+      <li>허용 중이어도 누가 유튜브·AI를 쓰는지는 오른쪽 <b>알림</b>에 남아요.</li>
+    </ul>
+    <h3>링크 보내기</h3>
+    <ul>
+      <li>두 번째 줄 칸에 주소를 넣고 <b>🔗 전체에 열기</b>(또는 Enter) → 2초 안에 모든 태블릿에서 열려요.</li>
+      <li>몇 명만: 학생 칸 <b>왼쪽 위 ☐</b>를 체크하고 <b>선택 학생에게</b></li>
+      <li><b>유튜브 링크</b>는 유튜브 차단 중이어도 그 영상은 열려요.</li>
+      <li><b>🎯 집중 모드</b>: 링크를 보낸 뒤 켜면, 다른 앱으로 나간 학생을 보낸 링크 화면으로 되돌려요.</li>
+      <li>창을 닫은 학생이 있으면 같은 링크를 다시 보내면 돼요.</li>
+    </ul>
+    <h3>게임 차단 · 허용 앱만</h3>
+    <ul>
+      <li><b>🎮 게임 차단</b>: 게임 앱과 웹 게임 사이트(poki, crazygames 등)를 막아요. 「수업 시작」에서는 기본으로 켜져 있어요.</li>
+      <li><b>✅ 허용 앱만</b>: 누르면 이 반 태블릿에 깔린 앱 목록이 나와요. 체크한 앱만 쓸 수 있고 나머지는 열면 튕겨요. 다시 누르면 꺼져요.</li>
+    </ul>
+    <h3>✋ 질문</h3>
+    <ul>
+      <li><b>✋ 질문 받기</b>를 켜면 학생 태블릿 오른쪽에 <b>✋ 질문</b> 버튼이 떠요. 누르면 그 학생 칸이 노랗게 반짝이고 알림 소리가 나요.</li>
+      <li>칸 오른쪽 위 <b>✋ 질문</b> 표시를 누르면 확인 처리돼요.</li>
+    </ul>
+    <h3>📺 학생 화면을 TV에 크게 띄우기</h3>
+    <ul>
+      <li>학생 칸을 눌러 실시간 보기를 연 뒤 <b>📺 크게 띄우기 (TV)</b>를 누르면 화면 전체로 커져요. 누르거나 ESC를 누르면 돌아와요.</li>
+    </ul>
+    <h3>📋 수업 기록</h3>
+    <ul>
+      <li>「수업 종료」를 누르면 학생별 차단·사용·끊김·질문 횟수가 정리돼 나와요. <b>엑셀로 저장</b>하거나 <b>인쇄</b>할 수 있어요.</li>
+      <li>수업 전 화면의 <b>📋 지난 수업 기록 보기</b>로 다시 볼 수 있어요(그 반 다음 수업을 시작하기 전까지).</li>
+    </ul>
+    <h3>🗓️ 새 학년 준비</h3>
+    <ul>
+      <li>학년말에 관리자가 <b>⚙️ 관리 → 🗓️ 새 학년 준비</b>를 한 번 누르면 명단·태블릿 등록·기록·제출물이 모두 지워져요. 선생님 계정과 비밀번호는 남아요.</li>
+      <li>학생 태블릿(앱 2.2 이상)은 5분 안에 스스로 등록 화면으로 돌아가요. 새 명단을 넣고 아이들이 앱을 열어 반·번호·이름만 넣으면 돼요.</li>
+      <li>⚙️ 관리 → 등록된 태블릿의 「등록 해제」를 눌러도 그 태블릿만 등록 화면으로 돌아가요.</li>
+    </ul>
+    <h3>설치 현황</h3>
+    <ul>
+      <li>수업 전 화면 명단에서 평일 학교 시간에 <b>20분 넘게 연결이 없는 태블릿</b>은 빨갛게 표시돼요(앱 삭제·꺼짐·와이파이 확인).</li>
+    </ul>
+    <h3>✋ 질문 버튼 · 🔔 알림 소리</h3>
+    <ul>
+      <li><b>✋ 질문 받기 · 📤 제출 받기</b>: 수업을 시작하면 학생 태블릿에 버튼이 <b>숨겨져</b> 있어요. 질문을 받거나 과제를 걷을 때만 눌러 켜 주세요. 켜면 태블릿 오른쪽에 ✋ 질문 / 📤 제출 버튼이 뜨고, 다시 누르면 사라져요. 질문 받기를 끄면 올라와 있던 손도 모두 내려가요. (학생 앱 2.1부터)</li>
+      <li>위쪽 <b>🔔 소리</b> 버튼을 누를 때마다 「중요한 것만 → 끔 → 전부」로 바뀌어요. 기본은 <b>중요한 것만</b>이라 학생이 접속하거나 화면 공유 알림이 올 때는 소리가 나지 않아요. 선생님 컴퓨터마다 따로 기억돼요.</li>
+    </ul>
+    <h3>📎 자료 보내기 · 📥 과제 제출</h3>
+    <ul>
+      <li><b>📎 자료 보내기</b>: 이미지나 PDF(10MB까지)를 고르면 학생 태블릿에 바로 열려요. ☐로 고른 학생이 있으면 그 학생에게만 가요. 학생은 「태블릿에 저장」으로 남길 수 있어요.</li>
+      <li><b>📤 제출 받기</b>를 켜면 학생 태블릿 오른쪽에 <b>📤 제출</b> 버튼이 떠요(앱의 「선생님께 과제 보내기」도 그때만 보여요). 학생은 이 버튼으로 사진 찍기·사진첩·방금 화면을 보낼 수 있어요.</li>
+      <li><b>📥 제출함</b>에서 번호별로 모아 보고, 누르면 크게 보이고, <b>전체 내려받기(zip)</b>가 돼요. 칸에도 📤 개수가 표시돼요.</li>
+      <li>제출물은 <b>7일 동안</b> 보관돼요(수업 전 화면 「📥 지난 제출물」). 보낸 자료는 그 반 다음 수업을 시작할 때 지워져요.</li>
+    </ul>
+    <h3>메시지(경고) 보내기</h3>
+    <ul>
+      <li><b>💬 메시지 보내기</b>: 칸 왼쪽 위 ☐로 고른 학생에게(아무도 안 고르면 전체) 메시지를 6초 동안 화면 가득 띄워요.</li>
+      <li>학생 칸을 눌러 실시간 보기 창을 열면, 그 학생에게 바로 보내는 버튼도 있어요.</li>
+    </ul>
+    <h3>화면 보기</h3>
+    <ul>
+      <li>칸마다 10초마다 화면 사진과 지금 쓰는 앱이 보여요.</li>
+      <li>칸을 누르면 그 학생 화면을 <b>1초마다 실시간</b>으로 봐요. 학생 태블릿에는 '선생님이 화면을 보고 있어요'가 떠요.</li>
+      <li>'화면 공유 안 함' 표시가 있으면 <b>📸 화면 공유 다시 요청</b>을 누르거나, 그 학생 칸을 눌러 나오는 창의 <b>📸 화면 공유 요청 보내기</b>를 눌러요. 학생은 태블릿에서 <b>전체 화면 → 시작</b>을 눌러야 해요. (앱 2.0부터는 학생이 수업관리 앱의 <b>📸 화면 공유 켜기</b>로 직접 켤 수도 있어요.)</li>
+    </ul>
+    <h3>칸 색깔</h3>
+    <ul>
+      <li>🟢 정상 · 🟠 확인 필요(권한 꺼짐, 화면 공유 안 함) · 🔴 끊김(앱 종료·삭제·와이파이 끔) · ⚪ 미등록 태블릿</li>
+      <li>🔴로 바뀌면 오른쪽 알림과 함께 소리가 나요. 🟠는 알림 목록에만 남아요(🔔 소리 버튼에서 「전부」를 고르면 🟠도 소리가 나요).</li>
+    </ul>
+  </div>
+</div>
+
+<!-- 관리 -->
+<div id="mAdmin" class="modal hidden">
+  <div class="sheet">
+    <div class="top noprint">
+      <h2>관리</h2>
+      <span class="spacer"></span>
+      <button id="btnAdminClose" class="primary">닫기</button>
+    </div>
+    <div class="admin-tabs noprint">
+      <button data-at="roster" class="on">반 명단</button>
+      <button data-at="teachers">선생님 관리</button>
+      <button data-at="pin">비밀번호</button>
+      <button data-at="devices">등록된 태블릿</button>
+      <button data-at="guide">설치 안내</button>
+      <button data-at="year">🗓️ 새 학년 준비</button>
+    </div>
+
+    <div data-ap="roster">
+      <div class="form-row">
+        <select id="rosterCls"></select>
+        <span class="muted">한 줄에 한 명씩 「번호 이름」, 여러 반을 한 번에 넣을 때는 「반 번호 이름」으로 붙여 넣으세요.</span>
+      </div>
+      <textarea class="roster" id="rosterText" placeholder="1 김철수&#10;2 이영희&#10;3 박민수"></textarea>
+      <div class="form-row">
+        <button class="primary" id="btnRosterSave">명단 저장</button>
+        <span class="muted" id="rosterInfo"></span>
+      </div>
+    </div>
+
+    <div data-ap="teachers" class="hidden">
+      <p class="muted">여기에 추가한 구글 계정만 로그인할 수 있어요. 학교 계정이 로그인되지 않으면 개인 gmail로 추가해 주세요.</p>
+      <div class="form-row">
+        <input id="tEmail" placeholder="이메일" style="min-width:260px">
+        <input id="tName" placeholder="표시 이름 (예: 영어 김OO)">
+        <label><input type="checkbox" id="tAdmin"> 관리자</label>
+        <button class="primary" id="btnTAdd">추가</button>
+      </div>
+      <div id="tList"></div>
+    </div>
+
+    <div data-ap="pin" class="hidden">
+      <p class="muted">학생 태블릿의 「선생님 메뉴」(다시 등록 등)를 열 때 쓰는 숫자 비밀번호예요. 정하기 전에는 기본값 <b>0000</b>이라서, 처음에 꼭 바꿔 주세요.</p>
+      <div class="form-row">
+        <input id="pinNew" type="password" inputmode="numeric" maxlength="8" placeholder="숫자 4~8자리">
+        <button class="primary" id="btnPinSave">저장</button>
+        <span class="muted" id="pinInfo"></span>
+      </div>
+    </div>
+
+    <div data-ap="devices" class="hidden">
+      <div class="form-row"><select id="devCls"></select><span class="muted">반별로 등록된 태블릿과 마지막 확인 시각이에요.</span></div>
+      <div id="devList"></div>
+    </div>
+
+    <div data-ap="year" class="hidden">
+      <h3 style="margin-top:4px">🗓️ 새 학년 준비 (학년말에 한 번)</h3>
+      <div class="grid2" style="display:grid;grid-template-columns:1fr 1fr;gap:12px">
+        <div style="background:#fef2f2;border:1px solid #fca5a5;border-radius:12px;padding:12px 14px">
+          <b>지워지는 것</b>
+          <ul style="margin:6px 0 0;padding-left:20px">
+            <li>모든 반 명단</li>
+            <li>모든 태블릿 등록 (반·번호·이름)</li>
+            <li>수업 기록, 화면 사진, 알림</li>
+            <li>보낸 자료, 받은 제출물</li>
+          </ul>
+        </div>
+        <div style="background:#f0fdf4;border:1px solid #86efac;border-radius:12px;padding:12px 14px">
+          <b>남는 것</b>
+          <ul style="margin:6px 0 0;padding-left:20px">
+            <li>선생님 계정 목록</li>
+            <li>선생님 메뉴 비밀번호</li>
+            <li>학생 태블릿에 깔린 앱과 권한 설정</li>
+          </ul>
+        </div>
+      </div>
+      <p style="margin:12px 0 6px">지우고 나면 학생 태블릿(앱 2.2 이상)이 5분 안에 스스로 알아채고 <b>등록 화면</b>으로 돌아가요. 새 학년에 <b>새 명단을 넣고</b> 아이들이 앱을 열어 반·번호·이름만 넣으면 돼요. 비밀번호도, QR도 필요 없어요.</p>
+      <div class="form-row">
+        <button id="btnYearBackup">⬇ 지우기 전에 올해 명단 내려받기 (CSV)</button>
+      </div>
+      <div class="form-row">
+        <input id="yrConfirm" placeholder="확인: 「새 학년」 입력" style="min-width:220px">
+        <button class="danger" id="btnYearReset">🗓️ 모두 지우고 새 학년 준비</button>
+      </div>
+      <p class="muted" id="yrInfo"></p>
+    </div>
+
+    <div data-ap="guide" class="hidden">
+      <div id="printArea" class="guide print-target-guide">
+        <h2>📱 「수업 관리」 앱 설치 안내</h2>
+        <div style="display:flex;gap:24px;flex-wrap:wrap;align-items:flex-start;margin-top:10px">
+          <div id="qr"></div>
+          <ol style="flex:1;min-width:280px">
+            <li>태블릿 카메라로 QR을 찍어 파일을 내려받아요.</li>
+            <li>내려받은 파일을 눌러 설치해요. <b>「출처를 알 수 없는 앱」</b>이 나오면 허용, <b>Play 프로텍트 경고</b>가 나오면 <b>「무시하고 설치」</b>를 눌러요.</li>
+            <li>앱을 열고 <b>반 · 번호 · 이름</b>을 입력해 등록해요.</li>
+            <li>화면에 나오는 순서대로 ②~⑥을 켜요. 모두 ✅가 되면 끝!</li>
+            <li>수업이 시작되면 <b>「화면 공유」</b> 창이 떠요 → <b>전체 화면</b> → 시작</li>
+          </ol>
+        </div>
+        <p class="muted" style="margin-top:12px">이 앱은 선생님이 「수업 시작」을 누른 수업 시간에만 동작해요. 쉬는 시간과 방과 후에는 화면이나 사용 기록을 보내지 않아요.</p>
+        <p class="muted" id="apkUrlText" style="word-break:break-all;font-size:13px"></p>
+      </div>
+      <div class="form-row noprint"><button id="btnPrint">🖨 인쇄하기</button></div>
+    </div>
+  </div>
+</div>
+
+<div id="toast" class="hidden"></div>
+
+<script type="module">
+import { initializeApp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
+import { getAuth, GoogleAuthProvider, signInWithPopup, onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
+import { getDatabase, ref, onValue, onChildAdded, get, set, update, remove, push, query, limitToLast } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-database.js";
+
+/* ★ 학교 설정: 저장소 맨 위 school-setup.js 를 글자로 읽어서 값만 골라 써요 (여기는 고치지 않아도 돼요) */
+const SETUP_TEXT = await fetch("../school-setup.js?v=" + Date.now(), { cache: "no-store" }).then(r => r.ok ? r.text() : "").catch(() => "");
+// 같은 이름이 여러 번 있으면 마지막에 적힌 값을 써요 (예시를 안 지우고 아래에 붙여 넣어도 돼요)
+const lastMatch = re => { let v = ""; for (const m of SETUP_TEXT.matchAll(re)) if (m[1] && m[1].trim()) v = m[1].trim(); return v; };
+const pickStr = k => lastMatch(new RegExp("^[^/\\n]*?\\b" + k + "\\s*:\\s*[\"']([^\"']*)[\"']", "gm"));
+const pickInt = (k, d) => { const n = parseInt(lastMatch(new RegExp("^[^/\\n]*?\\b" + k + "\\s*:\\s*(\\d+)", "gm")), 10); return n > 0 ? n : d; };
+const FIREBASE_CONFIG = {};
+for (const k of ["apiKey", "authDomain", "databaseURL", "projectId", "storageBucket", "messagingSenderId", "appId"]) { const v = pickStr(k); if (v) FIREBASE_CONFIG[k] = v; }
+const SCHOOL_NAME = pickStr("name").includes("○") ? "" : pickStr("name");
+const GRADE = pickInt("grade", 6), SESSION_MIN = 50, MAX_NUM = pickInt("maxNumber", 30);
+const CLASSES = Array.from({ length: Math.min(pickInt("classCount", 5), 20) }, (_, i) => i + 1);
+// 학생 앱 내려받기 주소: 이 사이트 주소(아이디.github.io/저장소)로 알아서 만들어요
+const APK_URL = (() => {
+  const h = location.hostname, seg = location.pathname.split("/").filter(Boolean);
+  if (h.endsWith(".github.io") && seg.length) return `https://github.com/${h.split(".")[0]}/${seg[0]}/releases/download/app/class-guard.apk`;
+  return "https://github.com/(아이디)/(저장소)/releases/download/app/class-guard.apk";
+})();
+document.title = (SCHOOL_NAME ? SCHOOL_NAME + " " : "") + "수업 관리 · 선생님";
+
+const $ = s => document.querySelector(s);
+const show = id => { for (const v of ["vLogin", "vOwner", "vDenied", "vApp"]) $("#" + v).classList.toggle("hidden", v !== id); };
+const ekey = e => String(e || "").toLowerCase().replace(/\./g, ",");
+const norm = s => String(s || "").replace(/\s+/g, "");
+async function sha256(s) {
+  const b = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(s));
+  return [...new Uint8Array(b)].map(x => x.toString(16).padStart(2, "0")).join("");
+}
+function toast(msg, ms = 2600) {
+  const t = $("#toast"); t.textContent = msg; t.classList.remove("hidden");
+  clearTimeout(toast._t); toast._t = setTimeout(() => t.classList.add("hidden"), ms);
+}
+const fmtTime = ts => new Date(ts).toLocaleTimeString("ko-KR", { hour: "2-digit", minute: "2-digit", second: "2-digit", hour12: false });
+function ago(ms) {
+  const s = Math.max(0, Math.round(ms / 1000));
+  if (s < 60) return s + "초 전";
+  if (s < 3600) return Math.round(s / 60) + "분 전";
+  if (s < 86400) return Math.round(s / 3600) + "시간 전";
+  return Math.round(s / 86400) + "일 전";
+}
+
+const configured = /^AIza/.test(String(FIREBASE_CONFIG.apiKey || "")) && /^https:\/\//.test(String(FIREBASE_CONFIG.databaseURL || ""));
+if (!configured && /^AIza/.test(String(FIREBASE_CONFIG.apiKey || ""))) {
+  $("#cfgWarn").innerHTML = "파이어베이스 설정에 <b>databaseURL</b> 줄이 없어요.<br>파이어베이스에서 <b>Realtime Database를 먼저 만든 뒤</b> 프로젝트 설정에서 설정값을 다시 복사해 붙여 넣어 주세요.";
+}
+if (SCHOOL_NAME) { const h = document.querySelector("#vLogin h1"); if (h) h.textContent = SCHOOL_NAME + " 수업 관리"; }
+if (!configured) { $("#cfgWarn").classList.remove("hidden"); $("#btnLogin").disabled = true; show("vLogin"); throw new Error("Firebase 설정 전"); }
+
+const app = initializeApp(FIREBASE_CONFIG);
+const auth = getAuth(app);
+const db = getDatabase(app);
+
+let me = null;               // { email, name, admin }
+let offset = 0;
+const now = () => Date.now() + offset;
+onValue(ref(db, ".info/serverTimeOffset"), s => { offset = s.val() || 0; });
+
+const sessions = {};          // 반별 수업 정보
+let rosters = {};             // rosters[c][n] = 이름
+let cur = null;               // 지금 보고 있는 반
+let statuses = {}, thumbs = {}, liveNum = null;
+let unsubs = [];              // 반 화면 구독 해제용
+let liveUnsub = null;
+const selected = new Set();
+const prevLevel = {};
+let evInitDone = false;
+
+/* ───────── 로그인 ───────── */
+$("#btnLogin").onclick = async () => {
+  $("#loginErr").textContent = "";
+  try { await signInWithPopup(auth, new GoogleAuthProvider()); }
+  catch (e) { $("#loginErr").textContent = "로그인 실패: " + (e.code || e.message); }
+};
+$("#btnLogout").onclick = () => signOut(auth);
+$("#btnLogout2").onclick = () => signOut(auth);
+$("#btnLogout3").onclick = () => signOut(auth);
+let ownerUser = null;
+$("#btnOwner").onclick = async () => {
+  const u = auth.currentUser || ownerUser; if (!u) return;
+  $("#ownerErr").textContent = "";
+  try {
+    await set(ref(db, "config/owner"), { email: (u.email || "").toLowerCase(), name: u.displayName || "", at: Date.now() });
+    await set(ref(db, `config/teachers/${ekey(u.email)}`), { email: (u.email || "").toLowerCase(), name: u.displayName || u.email });
+    location.reload();
+  } catch (e) {
+    $("#ownerErr").textContent = "등록하지 못했어요. 파이어베이스 「규칙」을 붙여 넣고 게시했는지 확인해 주세요. (" + (e.code || e.message) + ")";
+  }
+};
+
+onAuthStateChanged(auth, async u => {
+  if (!u || u.isAnonymous) { me = null; show("vLogin"); return; }
+  const email = (u.email || "").toLowerCase();
+  let tInfo = null, isAdmin = false, owner = null;
+  try {
+    owner = (await get(ref(db, "config/owner"))).val();
+  } catch (e) {
+    $("#deniedEmail").textContent = email + " · 파이어베이스 규칙을 아직 게시하지 않았거나 설정이 맞지 않아요."; show("vDenied"); return;
+  }
+  if (!owner || !owner.email) { ownerUser = u; $("#ownerEmail").textContent = email; show("vOwner"); return; }
+  isAdmin = String(owner.email).toLowerCase() === email;
+  try {
+    tInfo = (await get(ref(db, `config/teachers/${ekey(email)}`))).val();
+    if (!isAdmin) isAdmin = (await get(ref(db, `config/admins/${ekey(email)}`))).val() === true;
+  } catch (e) {
+    $("#deniedEmail").textContent = email; show("vDenied"); return;
+  }
+  if (!tInfo && !isAdmin) { $("#deniedEmail").textContent = email; show("vDenied"); return; }
+  me = { email, name: (tInfo && tInfo.name) || u.displayName || email, admin: isAdmin };
+  $("#meName").textContent = me.name + (me.admin ? " (관리자)" : "");
+  $("#btnAdmin").classList.toggle("hidden", !me.admin);
+  show("vApp");
+  startWatching();
+});
+
+/* ───────── 전체 구독 ───────── */
+let watching = false;
+function startWatching() {
+  if (watching) return; watching = true;
+  for (const c of CLASSES) {
+    onValue(ref(db, `classes/${c}/session`), s => {
+      sessions[c] = s.val();
+      renderTabs();
+      if (String(c) === String(cur)) renderClass();
+    });
+  }
+  onValue(ref(db, "rosters"), s => { rosters = s.val() || {}; if (cur) renderClass(); });
+  const saved = localStorage.getItem("cg_cls");
+  selectClass(CLASSES.includes(Number(saved)) ? Number(saved) : CLASSES[0]);
+}
+
+function isActive(s) { return s && s.active && s.endsAt > now(); }
+function isMine(s) { return isActive(s) && s.teacher === me.email; }
+
+function renderTabs() {
+  const box = $("#tabs"); box.innerHTML = "";
+  for (const c of CLASSES) {
+    const s = sessions[c];
+    const b = document.createElement("button");
+    b.className = "tab" + (String(c) === String(cur) ? " on" : "");
+    b.textContent = `${GRADE}-${c}`;
+    if (isActive(s)) {
+      const sm = document.createElement("small");
+      sm.textContent = isMine(s) ? "🟢 내 수업" : "🟢 " + (s.teacherName || "수업 중");
+      b.appendChild(sm);
+    }
+    b.onclick = () => selectClass(c);
+    box.appendChild(b);
+  }
+}
+
+function selectClass(c) {
+  cur = c;
+  localStorage.setItem("cg_cls", c);
+  for (const u of unsubs) u();
+  unsubs = []; statuses = {}; thumbs = {}; selected.clear();
+  for (const k in prevLevel) delete prevLevel[k];
+  closeLive(false);
+  $("#grid").innerHTML = ""; cards.clear();
+  $("#events").innerHTML = '<div class="muted" style="font-size:13px">수업 중 차단·끊김 같은 일이 생기면 여기에 떠요.</div>';
+  evInitDone = false;
+  unsubs.push(onValue(ref(db, `classes/${c}/status`), s => { statuses = s.val() || {}; renderClass(); }));
+  renderTabs();
+  renderClass();
+}
+
+/* 내 수업일 때만 사진·알림을 받는다 (데이터 절약) */
+let liveSubsFor = null;
+function ensureLiveSubs(on) {
+  const key = on ? `${cur}:${sessions[cur].startedAt}` : null;
+  if (key === liveSubsFor) return;
+  if (liveSubsFor && ensureLiveSubs.unsub) { ensureLiveSubs.unsub.forEach(u => u()); }
+  ensureLiveSubs.unsub = [];
+  liveSubsFor = key;
+  if (!on) return;
+  const c = cur, started = sessions[c].startedAt;
+  ensureLiveSubs.unsub.push(onValue(ref(db, `classes/${c}/thumbs`), s => { thumbs = s.val() || {}; renderGrid(); }));
+  subsData = {};
+  ensureLiveSubs.unsub.push(onValue(ref(db, `classes/${c}/subs/${started}`), s => {
+    subsData = s.val() || {};
+    updateSubsButton();
+    renderGrid();
+    if (!$("#mSubs").classList.contains("hidden") && subsView.live) renderSubs();
+  }));
+  evInitDone = false;
+  $("#events").innerHTML = "";
+  ensureLiveSubs.unsub.push(onChildAdded(query(ref(db, `classes/${c}/events`), limitToLast(150)), s => {
+    const e = s.val(); if (!e || (e.ts && e.ts < started)) return;
+    addEvent(`${e.num}번 ${e.name}`, e.msg, e.ts || now(), evInitDone);
+  }));
+  setTimeout(() => { evInitDone = true; }, 1500);
+}
+
+/* ───────── 반 화면 ───────── */
+function renderClass() {
+  if (!cur || !me) return;
+  const s = sessions[cur];
+  const mine = isMine(s), act = isActive(s);
+  $("#secIdle").classList.toggle("hidden", act);
+  $("#secOther").classList.toggle("hidden", !act || mine);
+  $("#secLive").classList.toggle("hidden", !mine);
+  ensureLiveSubs(mine);
+  if (!act) renderIdle();
+  else if (!mine) {
+    $("#otherTitle").textContent = `${GRADE}학년 ${cur}반 · ${s.teacherName || "다른 선생님"} 수업 중`;
+    $("#otherSub").textContent = `${fmtTime(s.startedAt)} 시작 · ${Math.max(0, Math.ceil((s.endsAt - now()) / 60000))}분 남음. 이어받으면 그 선생님의 수업은 끝나요.`;
+  } else {
+    renderControls(s);
+    renderGrid();
+  }
+}
+
+function rosterOf(c) { return rosters[c] || {}; }
+function numsOf(c) {
+  const set = new Set(Object.keys(rosterOf(c)));
+  for (const n of Object.keys(statuses)) set.add(n);
+  return [...set].map(Number).filter(n => n >= 1 && n <= MAX_NUM).sort((a, b) => a - b).map(String);
+}
+
+function renderIdle() {
+  $("#idleTitle").textContent = `${GRADE}학년 ${cur}반`;
+  const tb = $("#idleRoster"); tb.innerHTML = "";
+  const nums = numsOf(cur);
+  if (!nums.length) {
+    $("#idleAlert").classList.add("hidden");
+    tb.innerHTML = `<tr><td colspan="4" class="muted">아직 명단이 없어요. ${me.admin ? "⚙️ 관리 → 반 명단에서 등록해 주세요." : "관리 선생님께 명단 등록을 부탁해 주세요."}</td></tr>`;
+    return;
+  }
+  let installed = 0, staleCount = 0;
+  const d = new Date(now()), mins = d.getHours() * 60 + d.getMinutes();
+  const schoolTime = d.getDay() >= 1 && d.getDay() <= 5 && mins >= 8 * 60 + 40 && mins <= 16 * 60 + 30;
+  for (const n of nums) {
+    const st = statuses[n];
+    const tr = document.createElement("tr");
+    const stale = schoolTime && st && st.seen && now() - st.seen > 20 * 60000;
+    if (stale) { tr.className = "stale"; staleCount++; }
+    if (!st) tr.className = "none";
+    const name = rosterOf(cur)[n] || (st && st.name) || "";
+    if (st) installed++;
+    const tabletText = !st ? "— 미등록" : stale ? "🔴 연결 안 됨 (앱 삭제·꺼짐·와이파이?)" : `✅ 등록됨 ${st.model ? "(" + st.model + ")" : ""}`;
+    for (const v of [n, name, tabletText, st && st.seen ? ago(now() - st.seen) : "-"]) {
+      const td = document.createElement("td"); td.textContent = v; tr.appendChild(td);
+    }
+    tb.appendChild(tr);
+  }
+  $("#idleTitle").textContent = `${GRADE}학년 ${cur}반 · 태블릿 ${installed}/${nums.length}대 등록`;
+  const ia = $("#idleAlert");
+  const missing = nums.length - installed;
+  const parts = [];
+  if (staleCount) parts.push(`🔴 ${staleCount}대가 20분 넘게 연결되지 않았어요 (앱 삭제·꺼짐·와이파이 확인)`);
+  if (missing) parts.push(`⚪ 아직 등록 안 한 학생 ${missing}명`);
+  ia.textContent = parts.join("   ·   ");
+  ia.classList.toggle("hidden", !parts.length);
+  const ss = sessions[cur];
+  $("#btnLastReport").classList.toggle("hidden", !(ss && ss.startedAt && !isActive(ss)));
+}
+
+function renderControls(s) {
+  const left = Math.max(0, s.endsAt - now());
+  $("#timer").textContent = `⏱ ${String(Math.floor(left / 60000)).padStart(2, "0")}:${String(Math.floor(left / 1000) % 60).padStart(2, "0")} 남음`;
+  const tg = (id, on, onText, offText) => { const b = $(id); b.classList.toggle("on", !!on); b.textContent = on ? onText : offText; };
+  tg("#tgLock", s.lock, "🔒 잠금 중 (누르면 풀기)", "🔒 전체 잠금");
+  tg("#tgYt", s.blockYt, "🚫 유튜브 차단 중", "▶ 유튜브 허용 중");
+  tg("#tgAi", s.blockAi, "🤖 AI 차단 중", "🤖 AI 허용 중");
+  tg("#tgFocus", s.focus, "🎯 집중 모드 켜짐", "🎯 집중 모드");
+  tg("#tgGame", s.blockGame, "🎮 게임 차단 중", "🎮 게임 허용 중");
+  tg("#tgHand", s.handOn, "✋ 질문 받는 중 (누르면 끄기)", "✋ 질문 받기");
+  tg("#tgSub", s.submitOn, "📤 제출 받는 중 (누르면 끄기)", "📤 제출 받기");
+  tg("#tgAllow", s.allowOnly, `✅ 허용 앱만 (${(s.allowApps || "").split(",").filter(Boolean).length}개)`, "✅ 허용 앱만");
+  $("#btnLinkSel").textContent = selected.size ? `선택 ${selected.size}명에게` : "선택 학생에게";
+}
+
+/* 학생 칸 */
+const cards = new Map();
+function levelOf(st, s) {
+  // 반환: [등급, 설명, 배지들]
+  const started = s.startedAt, t = now();
+  if (!st) return ["none", "미등록 태블릿", []];
+  if (st.state !== "active" || !st.ts || st.ts < started) {
+    if (t - started < 45000) return ["wait", "연결 중…", []];
+    return ["bad", "연결 안 됨 (앱 꺼짐?)", []];
+  }
+  const age = t - st.ts;
+  if (age > 45000) return ["bad", `끊김 · ${ago(age)} (앱 종료·삭제·와이파이?)`, []];
+  const badges = [];
+  const p = st.perm || {};
+  if (p.usage === false || p.overlay === false) badges.push(["r", "권한 꺼짐"]);
+  if (p.capture === false) badges.push(["o", "화면 공유 안 함 (AI사이트 감지 안 됨)"]);
+  if (st.dex) badges.push(["r", "🖥️ DeX 켬"]);
+  if (st.locked) badges.push(["", "잠김"]);
+  const lvl = badges.some(b => b[0] === "r") ? "warn" : badges.some(b => b[0] === "o") ? "warn" : "ok";
+  return [lvl, st.app ? "📱 " + st.app : "", badges];
+}
+
+function renderGrid() {
+  const s = sessions[cur]; if (!isMine(s)) return;
+  const grid = $("#grid");
+  const nums = numsOf(cur);
+  let ok = 0, warn = 0, bad = 0, none = 0, hands = 0;
+  const seen = new Set();
+  for (const n of nums) {
+    seen.add(n);
+    let el = cards.get(n);
+    if (!el) {
+      el = document.createElement("div");
+      el.className = "card";
+      el.innerHTML = '<input type="checkbox" class="pick" title="링크 보낼 학생 선택"><div class="shot"><span>사진 없음</span></div><div class="info"><div class="row1"><span class="dot"></span><span class="num"></span><span class="name"></span></div><div class="app"></div><div class="badges"></div></div>';
+      const hb = document.createElement("button");
+      hb.className = "handbadge hidden"; hb.textContent = "✋ 질문"; hb.title = "누르면 확인 처리돼요";
+      hb.onclick = ev => { ev.stopPropagation(); update(ref(db, `classes/${cur}/status/${n}`), { hand: null }); };
+      el.appendChild(hb);
+      el.querySelector(".pick").onclick = ev => {
+        ev.stopPropagation();
+        if (ev.target.checked) selected.add(n); else selected.delete(n);
+        el.classList.toggle("sel", ev.target.checked);
+        renderControls(sessions[cur]);
+      };
+      el.onclick = () => openLive(n);
+      cards.set(n, el);
+    }
+    if (el.parentNode !== grid || grid.children[nums.indexOf(n)] !== el) grid.appendChild(el);
+    const st = statuses[n];
+    const name = rosterOf(cur)[n] || (st && st.name) || "";
+    const [lvl, desc, badges] = levelOf(st, s);
+    el.classList.remove("ok", "warn", "bad");
+    if (lvl === "ok" || lvl === "warn" || lvl === "bad") el.classList.add(lvl);
+    if (lvl === "ok") ok++; else if (lvl === "warn") warn++; else if (lvl === "bad") bad++; else if (lvl === "none") none++;
+    const hasHand = !!(st && st.hand && st.hand >= s.startedAt);
+    el.classList.toggle("hand", hasHand);
+    el.querySelector(".handbadge").classList.toggle("hidden", !hasHand);
+    if (hasHand) hands++;
+    el.querySelector(".num").textContent = n;
+    el.querySelector(".name").textContent = name;
+    el.querySelector(".app").textContent = desc;
+    const bx = el.querySelector(".badges"); bx.innerHTML = "";
+    for (const [k, t] of badges) { const b = document.createElement("span"); b.className = "badge " + k; b.textContent = t; bx.appendChild(b); }
+    const subCount = Object.keys((subsData && subsData[n]) || {}).length;
+    if (subCount) { const b = document.createElement("span"); b.className = "badge subbadge"; b.textContent = `📤 ${subCount}`; bx.appendChild(b); }
+    const th = thumbs[n];
+    const shot = el.querySelector(".shot");
+    if (th && th.img && th.ts >= s.startedAt) {
+      let img = shot.querySelector("img");
+      if (!img) { shot.innerHTML = ""; img = document.createElement("img"); shot.appendChild(img); }
+      const k = th.img.length + ":" + th.img.slice(-20);
+      if (img.dataset.k !== k) { img.src = "data:image/jpeg;base64," + th.img; img.dataset.k = k; }
+    }
+    // 끊김·권한 변화 알림
+    const prev = prevLevel[n];
+    if (prev && prev !== lvl && evInitDone) {
+      if (lvl === "bad" && prev !== "wait") push(ref(db, `classes/${cur}/events`), { num: n, name, msg: "🔴 연결 끊김", ts: now() }).catch(() => addEvent(`${n}번 ${name}`, "🔴 " + desc, now(), true));
+      if (lvl === "warn" && prev === "ok") addEvent(`${n}번 ${name}`, "🟠 " + badges.map(b => b[1]).join(", "), now(), true);
+    }
+    if (lvl !== "wait" && lvl !== "none") prevLevel[n] = lvl;
+  }
+  for (const [n, el] of cards) if (!seen.has(n)) { el.remove(); cards.delete(n); }
+  $("#summary").innerHTML = `<span>전체 <b>${nums.length}</b>명</span><span>🟢 정상 <b>${ok}</b></span><span>🟠 확인 필요 <b>${warn}</b></span><span>🔴 끊김 <b>${bad}</b></span>${none ? `<span>⚪ 미등록 <b>${none}</b></span>` : ""}${hands ? `<span style="color:#b45309">✋ 질문 <b>${hands}</b></span>` : ""}`;
+  if (liveNum && statuses[liveNum]) $("#liveSub").textContent = "실시간 보기 · " + (levelOf(statuses[liveNum], s)[1] || "");
+}
+
+/* 알림 목록 */
+let actx = null;
+const SOUND_MODES = [["important", "🔔 소리: 중요한 것만"], ["off", "🔕 소리: 끔"], ["all", "🔊 소리: 전부"]];
+let soundMode = (() => { try { return localStorage.getItem("cg_sound") || "important"; } catch { return "important"; } })();
+function showSound() { const m = SOUND_MODES.find(x => x[0] === soundMode) || SOUND_MODES[0]; $("#btnSound").textContent = m[1]; }
+showSound();
+$("#btnSound").onclick = () => {
+  const i = SOUND_MODES.findIndex(x => x[0] === soundMode);
+  soundMode = SOUND_MODES[(i + 1) % SOUND_MODES.length][0];
+  try { localStorage.setItem("cg_sound", soundMode); } catch {}
+  showSound();
+  toast({ important: "질문·AI·유튜브·게임·연결 끊김일 때만 소리가 나요. (접속·화면 공유 알림은 조용히)", off: "알림 소리를 껐어요. 목록에는 그대로 쌓여요.", all: "모든 경고에 소리가 나요." }[soundMode], 3500);
+};
+function wantSound(msg) {
+  if (soundMode === "off") return false;
+  if (soundMode === "all") return true;
+  return /^(✋|🤖|🚫|🎮|🔴|🖥️ DeX\(데스크톱)/u.test(msg);
+}
+function beep() {
+  try {
+    actx = actx || new (window.AudioContext || window.webkitAudioContext)();
+    const o = actx.createOscillator(), g = actx.createGain();
+    o.type = "sine"; o.frequency.value = 880; g.gain.value = 0.12;
+    o.connect(g); g.connect(actx.destination); o.start();
+    setTimeout(() => { o.frequency.value = 660; }, 140);
+    setTimeout(() => o.stop(), 300);
+  } catch {}
+}
+function addEvent(who, msg, ts, live) {
+  const box = $("#events");
+  const d = document.createElement("div");
+  const hot = /^[🚫⚠️🔴🤖🟠✋🎮🖥]/u.test(msg);
+  d.className = "ev" + (hot ? " hot" : "");
+  const t = document.createElement("time"); t.textContent = fmtTime(ts);
+  const b = document.createElement("b"); b.textContent = who + " ";
+  d.append(t, b, document.createTextNode(msg));
+  box.prepend(d);
+  while (box.children.length > 200) box.lastChild.remove();
+  if (live && hot && wantSound(msg)) beep();
+}
+
+/* ───────── 수업 시작·종료·조작 ───────── */
+const sref = () => ref(db, `classes/${cur}/session`);
+async function startSession(observe = false) {
+  try { actx = actx || new (window.AudioContext || window.webkitAudioContext)(); } catch {}
+  const t = now();
+  await remove(ref(db, `classes/${cur}/events`)).catch(() => {});
+  await remove(ref(db, `classes/${cur}/thumbs`)).catch(() => {});
+  await remove(ref(db, `classes/${cur}/live`)).catch(() => {});
+  await remove(ref(db, `classes/${cur}/files`)).catch(() => {});
+  await remove(ref(db, `classes/${cur}/fileData`)).catch(() => {});
+  cleanOldSubs(cur).catch(() => {});
+  await set(sref(), {
+    active: true, teacher: me.email, teacherName: me.name,
+    startedAt: t, endsAt: t + SESSION_MIN * 60000,
+    lock: false, lockMsg: "", blockYt: !observe, blockAi: !observe, blockGame: !observe,
+    allowOnly: false, allowApps: localStorage.getItem("cg_allow") || "", focus: false, noHand: true, handOn: false, submitOn: false, captureReq: 0
+  });
+  toast(observe ? "관찰 모드로 시작했어요. 막지 않고 화면과 사용 앱만 봐요. (연결까지 최대 30초)"
+                : "수업을 시작했어요. 태블릿이 연결되기까지 최대 30초쯤 걸려요.");
+}
+$("#btnStart").onclick = () => startSession(false).catch(e => toast("시작 실패: " + e.message));
+$("#btnObserve").onclick = () => startSession(true).catch(e => toast("시작 실패: " + e.message));
+$("#btnTakeover").onclick = () => {
+  const s = sessions[cur];
+  if (!confirm(`${s.teacherName || "다른 선생님"}의 수업을 끝내고 이어받을까요?`)) return;
+  startSession(false).catch(e => toast("실패: " + e.message));
+};
+async function endSession(c, auto) {
+  const ss = sessions[c];
+  if (ss && ss.startedAt) {
+    const cnt = Object.values(subsData || {}).reduce((a, v) => a + Object.keys(v || {}).length, 0);
+    await set(ref(db, `classes/${c}/subsIndex/${ss.startedAt}`), { startedAt: ss.startedAt, endedAt: now(), teacherName: ss.teacherName || "", count: cnt }).catch(() => {});
+  }
+  await update(ref(db, `classes/${c}/session`), { active: false, lock: false, liveNum: null, focus: false, endedAt: now() });
+  await remove(ref(db, `classes/${c}/thumbs`)).catch(() => {});
+  await remove(ref(db, `classes/${c}/live`)).catch(() => {});
+  toast(auto ? "수업 시간이 끝나 자동으로 종료했어요." : "수업을 종료했어요. 차단·잠금이 모두 풀렸어요.");
+}
+$("#btnEnd").onclick = async () => {
+  if (!confirm("수업을 종료할까요? 차단·잠금이 모두 풀리고 화면 사진은 지워져요.")) return;
+  const c = cur;
+  await endSession(c, false);
+  showReport(c);
+};
+$("#btnExtend").onclick = () => update(sref(), { endsAt: (sessions[cur].endsAt || now()) + 10 * 60000 });
+$("#tgLock").onclick = () => {
+  const s = sessions[cur];
+  if (!s.lock) {
+    const msg = prompt("잠금 화면에 보여 줄 말 (비우면 '앞을 봐 주세요')", "") ;
+    if (msg === null) return;
+    update(sref(), { lock: true, lockMsg: msg.trim() });
+  } else update(sref(), { lock: false });
+};
+$("#tgYt").onclick = () => update(sref(), { blockYt: !sessions[cur].blockYt });
+$("#tgAi").onclick = () => update(sref(), { blockAi: !sessions[cur].blockAi });
+$("#tgFocus").onclick = () => {
+  const s = sessions[cur];
+  if (!s.focus && !s.link) { toast("먼저 링크를 보내 주세요. 집중 모드는 보낸 링크 화면으로 되돌려요."); return; }
+  update(sref(), { focus: !s.focus });
+};
+function cleanUrl(u) {
+  u = String(u || "").trim();
+  if (!u) return "";
+  if (!/^https?:\/\//i.test(u)) u = "https://" + u;
+  try { return new URL(u).href; } catch { return ""; }
+}
+async function sendLink(to) {
+  const url = cleanUrl($("#linkUrl").value);
+  if (!url) { toast("주소를 확인해 주세요."); return; }
+  if (to !== "all" && !selected.size) { toast("학생 칸 왼쪽 위 네모를 눌러 먼저 골라 주세요."); return; }
+  await update(sref(), { link: { url, ts: now(), to: to === "all" ? "all" : [...selected].join(",") } });
+  toast(to === "all" ? "전체 태블릿에서 열어요 (2초 안에)." : `${selected.size}명 태블릿에서 열어요.`);
+}
+$("#btnLinkAll").onclick = () => sendLink("all");
+$("#btnLinkSel").onclick = () => sendLink("sel");
+$("#linkUrl").addEventListener("keydown", e => { if (e.key === "Enter") sendLink("all"); });
+$("#btnCapReq").onclick = () => { update(sref(), { captureReq: now() }); toast("화면 공유가 꺼진 태블릿에 다시 요청했어요."); };
+
+/* 메시지(경고) 보내기 */
+const MSG_PRESETS = [
+  ["⚠️", "수업에 집중하세요"],
+  ["✋", "지금 하던 것을 멈추세요"],
+  ["📵", "태블릿을 내려놓고 앞을 보세요"],
+  ["👏", "잘하고 있어요!"]
+];
+async function sendMsg(icon, text, toNums) {
+  text = String(text || "").trim();
+  if (!text) { toast("메시지를 입력해 주세요."); return false; }
+  const to = toNums && toNums.length ? toNums.join(",") : "all";
+  await update(sref(), { msg: { icon, text, ts: now(), to } });
+  const who = to === "all" ? "전체" : toNums.map(n => `${n}번 ${rosterOf(cur)[n] || ""}`).join(", ");
+  addEvent("💬 " + who, `${icon} ${text}`, now(), false);
+  toast(`${who}에게 보냈어요.`);
+  return true;
+}
+function openMsg() {
+  const nums = [...selected];
+  $("#msgTarget").textContent = nums.length
+    ? `보낼 학생: ${nums.map(n => `${n}번 ${rosterOf(cur)[n] || ""}`).join(", ")}`
+    : "고른 학생이 없어서 반 전체에 보내요. (몇 명만 보내려면 칸 왼쪽 위 ☐를 먼저 체크하세요)";
+  const box = $("#msgPresets"); box.innerHTML = "";
+  for (const [icon, text] of MSG_PRESETS) {
+    const b = document.createElement("button"); b.textContent = `${icon} ${text}`;
+    b.onclick = async () => { if (await sendMsg(icon, text, nums)) $("#mMsg").classList.add("hidden"); };
+    box.appendChild(b);
+  }
+  $("#msgText").value = "";
+  $("#mMsg").classList.remove("hidden");
+  setTimeout(() => $("#msgText").focus(), 50);
+}
+$("#btnMsg").onclick = openMsg;
+$("#btnMsgClose").onclick = () => $("#mMsg").classList.add("hidden");
+$("#mMsg").onclick = e => { if (e.target.id === "mMsg") $("#mMsg").classList.add("hidden"); };
+$("#btnMsgSend").onclick = async () => { if (await sendMsg("💬", $("#msgText").value, [...selected])) $("#mMsg").classList.add("hidden"); };
+$("#msgText").addEventListener("keydown", e => { if (e.key === "Enter") $("#btnMsgSend").click(); });
+function fillLiveMsgRow(n) {
+  const row = $("#liveMsgRow"); row.innerHTML = '<span class="muted">이 학생에게:</span>';
+  for (const [icon, text] of MSG_PRESETS) {
+    const b = document.createElement("button"); b.textContent = `${icon} ${text}`;
+    b.onclick = () => sendMsg(icon, text, [n]);
+    row.appendChild(b);
+  }
+  const c = document.createElement("button"); c.textContent = "💬 직접 쓰기";
+  c.onclick = () => { const t = prompt(`${n}번에게 보낼 메시지 (60자 이내)`, ""); if (t) sendMsg("💬", t.slice(0, 60), [n]); };
+  row.appendChild(c);
+}
+
+/* 게임 차단 */
+$("#tgGame").onclick = () => update(sref(), { blockGame: !sessions[cur].blockGame });
+$("#tgSub").onclick = async () => {
+  const on = !sessions[cur].submitOn;
+  await update(sref(), { submitOn: on });
+  toast(on ? "학생 태블릿에 📤 제출 버튼이 떴어요. 다 받으면 다시 눌러 꺼 주세요." : "📤 제출 버튼을 숨겼어요. 받은 과제는 📥 제출함에 그대로 있어요.", 4000);
+};
+$("#tgHand").onclick = async () => {
+  const on = !sessions[cur].handOn;
+  const off = !on;
+  await update(sref(), { handOn: on, noHand: off });
+  if (on) toast("학생 태블릿에 ✋ 질문 버튼이 떴어요.");
+  if (off) {
+    const ups = {};
+    for (const n of Object.keys(statuses || {})) if (statuses[n] && statuses[n].hand) ups[`${n}/hand`] = null;
+    if (Object.keys(ups).length) await update(ref(db, `classes/${cur}/status`), ups).catch(() => {});
+    toast("✋ 질문 버튼을 숨겼어요. 올라와 있던 손도 내렸어요.");
+  }
+};
+
+/* 허용 앱만 */
+const BROWSER_PKGS = ["com,android,chrome", "com,sec,android,app,sbrowser", "com,naver,whale", "com,microsoft,emmx"];
+$("#tgAllow").onclick = () => {
+  const s = sessions[cur];
+  if (s.allowOnly) { update(sref(), { allowOnly: false }); toast("허용 앱만 모드를 껐어요."); return; }
+  openAllow();
+};
+function openAllow() {
+  const counts = {}, labels = {};
+  for (const st of Object.values(statuses)) {
+    const apps = (st && st.apps) || {};
+    for (const [k, label] of Object.entries(apps)) { counts[k] = (counts[k] || 0) + 1; labels[k] = label; }
+  }
+  const saved = new Set((sessions[cur].allowApps || localStorage.getItem("cg_allow") || "").split(",").filter(Boolean).map(x => x.replace(/\./g, ",")));
+  const keys = Object.keys(counts).sort((a, b) => counts[b] - counts[a] || String(labels[a]).localeCompare(labels[b], "ko"));
+  const box = $("#allowList"); box.innerHTML = "";
+  if (!keys.length) {
+    box.innerHTML = '<div class="muted">아직 앱 목록이 없어요. 태블릿이 연결되고 몇 초 뒤에 다시 눌러 주세요.</div>';
+  }
+  for (const k of keys) {
+    const lb = document.createElement("label");
+    const cb = document.createElement("input"); cb.type = "checkbox"; cb.value = k; cb.checked = saved.has(k);
+    const t = document.createElement("span"); t.textContent = labels[k] + " ";
+    const sm = document.createElement("small"); sm.textContent = `(${counts[k]})`;
+    t.appendChild(sm); lb.append(cb, t); box.appendChild(lb);
+  }
+  $("#allowInfo").textContent = "";
+  $("#mAllow").classList.remove("hidden");
+}
+$("#btnAllowClose").onclick = () => $("#mAllow").classList.add("hidden");
+$("#mAllow").onclick = e => { if (e.target.id === "mAllow") $("#mAllow").classList.add("hidden"); };
+$("#btnAllowNone").onclick = () => document.querySelectorAll("#allowList input").forEach(c => c.checked = false);
+$("#btnAllowBrowsers").onclick = () => document.querySelectorAll("#allowList input").forEach(c => { c.checked = BROWSER_PKGS.includes(c.value); });
+$("#btnAllowSave").onclick = async () => {
+  const picked = [...document.querySelectorAll("#allowList input:checked")].map(c => c.value.replace(/,/g, "."));
+  if (!picked.length && !confirm("고른 앱이 없어요. 「수업 관리」·홈 화면·보낸 링크만 쓸 수 있게 할까요?")) return;
+  const val = picked.join(",");
+  localStorage.setItem("cg_allow", val);
+  await update(sref(), { allowOnly: true, allowApps: val });
+  $("#mAllow").classList.add("hidden");
+  toast(`허용 앱만 모드를 켰어요 (${picked.length}개 앱).`);
+};
+
+/* 수업 기록 */
+const REPORT_COLS = [
+  ["yt", "유튜브 차단", m => /유튜브 앱 차단/.test(m)],
+  ["ytUse", "유튜브 사용", m => /유튜브 앱 사용/.test(m)],
+  ["ai", "AI 차단", m => /AI 앱\(.*\) 차단|AI 사이트 차단/.test(m)],
+  ["aiUse", "AI 사용", m => /AI 앱 사용|AI 사이트 사용/.test(m)],
+  ["game", "게임 차단", m => /게임\(.*\) 차단|게임 사이트 차단/.test(m)],
+  ["gameUse", "게임 사용", m => /게임 사용|게임 사이트 사용/.test(m)],
+  ["other", "허용 외 앱", m => /허용하지 않은 앱/.test(m)],
+  ["focus", "집중 모드 복귀", m => /집중 모드/.test(m)],
+  ["cut", "끊김", m => /연결 끊김/.test(m)],
+  ["cap", "화면 공유 꺼짐", m => /화면 공유가 꺼짐|화면 공유를 허용하지 않음/.test(m)],
+  ["hand", "질문", m => /질문 있어요/.test(m)],
+  ["sub", "과제 제출", m => /과제 제출/.test(m)]
+];
+let lastReportRows = null, lastReportTitle = "";
+async function showReport(c) {
+  const sess = sessions[c] || {};
+  const evs = (await get(ref(db, `classes/${c}/events`))).val() || {};
+  const roster = rosterOf(c);
+  const rows = {};
+  for (const n of Object.keys(roster)) rows[n] = { name: roster[n] };
+  for (const e of Object.values(evs)) {
+    if (!e || !e.num) continue;
+    if (sess.startedAt && e.ts && e.ts < sess.startedAt) continue;
+    const r = rows[e.num] = rows[e.num] || { name: e.name || "" };
+    for (const [k, , test] of REPORT_COLS) if (test(e.msg || "")) r[k] = (r[k] || 0) + 1;
+  }
+  const nums = Object.keys(rows).map(Number).sort((a, b) => a - b).map(String);
+  const when = sess.startedAt ? new Date(sess.startedAt).toLocaleString("ko-KR", { month: "long", day: "numeric", weekday: "short", hour: "2-digit", minute: "2-digit" }) : "";
+  lastReportTitle = `${GRADE}학년 ${c}반 수업 기록 · ${when} · ${sess.teacherName || ""}`;
+  lastReportRows = nums.map(n => [n, rows[n].name, ...REPORT_COLS.map(([k]) => rows[n][k] || 0)]);
+  const body = $("#reportBody"); body.innerHTML = "";
+  const h = document.createElement("h3"); h.textContent = lastReportTitle; body.appendChild(h);
+  const tbl = document.createElement("table"); tbl.className = "report";
+  const thead = document.createElement("tr");
+  for (const t of ["번호", "이름", ...REPORT_COLS.map(c => c[1])]) { const th = document.createElement("th"); th.textContent = t; thead.appendChild(th); }
+  tbl.appendChild(thead);
+  let any = false;
+  for (const row of lastReportRows) {
+    const tr = document.createElement("tr");
+    row.forEach((v, i) => {
+      const td = document.createElement("td"); td.textContent = i >= 2 && !v ? "" : v;
+      if (i === 1) td.className = "l";
+      if (i >= 2 && v) { td.className = "hot"; any = true; }
+      tr.appendChild(td);
+    });
+    tbl.appendChild(tr);
+  }
+  body.appendChild(tbl);
+  const note = document.createElement("p"); note.className = "muted"; note.style.fontSize = "13px";
+  note.textContent = any ? "숫자는 이번 수업 동안 일어난 횟수예요. 같은 일은 10초에 한 번만 셉니다." : "이번 수업에는 차단·끊김·질문 기록이 없어요. 👍";
+  body.appendChild(note);
+  $("#mReport").classList.remove("hidden");
+}
+$("#btnLastReport").onclick = () => showReport(cur);
+$("#btnReportClose").onclick = () => $("#mReport").classList.add("hidden");
+$("#btnReportCsv").onclick = () => {
+  if (!lastReportRows) return;
+  const head = ["번호", "이름", ...REPORT_COLS.map(c => c[1])];
+  const esc = v => `"${String(v).replace(/"/g, '""')}"`;
+  const csv = "\ufeff" + [[lastReportTitle], head, ...lastReportRows].map(r => r.map(esc).join(",")).join("\r\n");
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8" }));
+  a.download = lastReportTitle.replace(/[\\/:*?"<>|·]/g, " ").replace(/\s+/g, " ").trim() + ".csv";
+  a.click();
+};
+function printTarget(cls) {
+  document.querySelectorAll(".print-target").forEach(e => e.classList.remove("print-target"));
+  document.querySelector(cls).classList.add("print-target");
+  document.body.classList.add("printing");
+  window.print();
+  setTimeout(() => document.body.classList.remove("printing"), 500);
+}
+$("#btnReportPrint").onclick = () => printTarget(".print-target-report");
+
+/* 발표 모드 (TV에 크게) */
+function openPresenter() {
+  const pr = $("#presenter");
+  $("#presImg").src = $("#liveImg").src;
+  $("#presName").textContent = $("#liveTitle").textContent;
+  pr.classList.remove("hidden");
+  if (pr.requestFullscreen) pr.requestFullscreen().catch(() => {});
+}
+function closePresenter() {
+  $("#presenter").classList.add("hidden");
+  if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
+}
+$("#btnPresent").onclick = openPresenter;
+$("#presenter").onclick = closePresenter;
+document.addEventListener("fullscreenchange", () => { if (!document.fullscreenElement) $("#presenter").classList.add("hidden"); });
+
+/* 📎 자료 보내기 */
+const CHUNK = 500000;
+$("#btnFile").onclick = () => $("#fileInput").click();
+$("#fileInput").onchange = async e => {
+  const f = e.target.files[0]; e.target.value = "";
+  if (!f) return;
+  const isPdf = f.type === "application/pdf" || /\.pdf$/i.test(f.name);
+  const isImg = f.type.startsWith("image/");
+  if (!isPdf && !isImg) { toast("이미지나 PDF만 보낼 수 있어요."); return; }
+  try {
+    let blob = f, name = f.name;
+    if (isImg && f.size > 1500000) { blob = await shrinkImage(f, 2400, 0.82); name = name.replace(/\.[^.]+$/, "") + ".jpg"; }
+    if (blob.size > 10 * 1024 * 1024) { toast("10MB보다 큰 파일은 드라이브에 올리고 링크로 보내 주세요."); return; }
+    const nums = [...selected];
+    const target = nums.length ? `${nums.length}명` : "전체";
+    if (!confirm(`「${name}」을(를) ${target} 태블릿에 보낼까요?`)) return;
+    const b64 = await toBase64(blob);
+    const id = push(ref(db, `classes/${cur}/files`)).key;
+    const chunks = Math.ceil(b64.length / CHUNK);
+    for (let i = 0; i < chunks; i++) {
+      toast(`자료 올리는 중… ${i + 1}/${chunks}`, 60000);
+      await set(ref(db, `classes/${cur}/fileData/${id}/${i}`), b64.slice(i * CHUNK, (i + 1) * CHUNK));
+    }
+    const meta = { id, name, type: isPdf ? "pdf" : "image", size: blob.size, chunks, ts: now(), to: nums.length ? nums.join(",") : "all" };
+    await set(ref(db, `classes/${cur}/files/${id}`), meta);
+    await update(sref(), { file: meta });
+    addEvent("📎 " + (nums.length ? nums.map(n => n + "번").join(", ") : "전체"), `자료 보냄: ${name}`, now(), false);
+    toast(`${target} 태블릿으로 보냈어요. 몇 초 안에 열려요.`);
+  } catch (err) {
+    toast("보내지 못했어요: " + err.message, 5000);
+  }
+};
+function toBase64(blob) {
+  return new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(String(r.result).split(",")[1]); r.onerror = rej; r.readAsDataURL(blob); });
+}
+function shrinkImage(file, maxSide, q) {
+  return new Promise((res, rej) => {
+    const img = new Image();
+    img.onload = () => {
+      const sc = Math.min(1, maxSide / Math.max(img.width, img.height));
+      const c = document.createElement("canvas"); c.width = Math.round(img.width * sc); c.height = Math.round(img.height * sc);
+      const g = c.getContext("2d"); g.fillStyle = "#fff"; g.fillRect(0, 0, c.width, c.height); g.drawImage(img, 0, 0, c.width, c.height);
+      c.toBlob(b => b ? res(b) : rej(new Error("이미지 변환 실패")), "image/jpeg", q);
+      URL.revokeObjectURL(img.src);
+    };
+    img.onerror = () => rej(new Error("이미지를 열 수 없어요"));
+    img.src = URL.createObjectURL(file);
+  });
+}
+
+/* 📥 제출함 */
+let subsData = {};
+const subsView = { c: null, sid: null, data: {}, live: true, title: "" };
+function subTotal(d) { return Object.values(d || {}).reduce((a, v) => a + Object.keys(v || {}).length, 0); }
+function updateSubsButton() {
+  const total = subTotal(subsData);
+  const who = Object.keys(subsData || {}).length;
+  $("#btnSubs").textContent = total ? `📥 제출함 (${who}명 · ${total}개)` : "📥 제출함";
+}
+$("#btnSubs").onclick = () => {
+  const s = sessions[cur];
+  Object.assign(subsView, { c: cur, sid: s.startedAt, data: subsData, live: true, title: `📥 제출함 · ${GRADE}학년 ${cur}반 (지금 수업)` });
+  renderSubs(); $("#mSubs").classList.remove("hidden");
+};
+function renderSubs() {
+  if (subsView.live) subsView.data = subsData;
+  const d = subsView.data || {}, c = subsView.c;
+  $("#subsTitle").textContent = subsView.title;
+  const numSet = new Set(Object.keys(rosterOf(c)));
+  Object.keys(d).forEach(n => numSet.add(n));
+  const nums = [...numSet].map(Number).sort((a, b) => a - b).map(String);
+  const done = nums.filter(n => d[n] && Object.keys(d[n]).length).length;
+  $("#subsInfo").textContent = `낸 학생 ${done}명 / 전체 ${nums.length}명 · 사진을 누르면 크게 보여요.`;
+  const grid = $("#subsGrid"); grid.innerHTML = "";
+  for (const n of nums) {
+    const items = Object.entries(d[n] || {}).sort((a, b) => (a[1].ts || 0) - (b[1].ts || 0));
+    const cell = document.createElement("div"); cell.className = "subcell" + (items.length ? "" : " none");
+    const h = document.createElement("div"); h.className = "sh";
+    const nm = rosterOf(c)[n] || (items[0] && items[0][1].name) || "";
+    const a = document.createElement("span"); a.textContent = `${n} ${nm}`;
+    const b = document.createElement("span"); b.textContent = items.length ? `✅ ${items.length}` : "미제출";
+    h.append(a, b); cell.appendChild(h);
+    const th = document.createElement("div"); th.className = "thumbs";
+    items.forEach(([id, it], i) => {
+      const im = document.createElement("img"); im.src = "data:image/jpeg;base64," + it.img;
+      im.title = `${it.kind || ""} ${it.ts ? fmtTime(it.ts) : ""}`;
+      im.onclick = () => openView(c, n, nm, i + 1, it);
+      th.appendChild(im);
+    });
+    cell.appendChild(th); grid.appendChild(cell);
+  }
+}
+let viewing = null;
+function subFileName(c, n, nm, i, it) {
+  const t = it.ts ? new Date(it.ts) : new Date();
+  const p = x => String(x).padStart(2, "0");
+  return `${GRADE}-${c}_${p(n)}_${nm}_${i}_${p(t.getMonth() + 1)}${p(t.getDate())}.jpg`;
+}
+function openView(c, n, nm, i, it) {
+  viewing = { name: subFileName(c, n, nm, i, it), img: it.img };
+  $("#viewTitle").textContent = `${n}번 ${nm} · ${i}번째 (${it.kind || "사진"}${it.ts ? " · " + fmtTime(it.ts) : ""})`;
+  $("#viewImg").src = "data:image/jpeg;base64," + it.img;
+  $("#mView").classList.remove("hidden");
+}
+function downloadB64(name, b64, mime = "image/jpeg") {
+  const bin = atob(b64), arr = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) arr[i] = bin.charCodeAt(i);
+  const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([arr], { type: mime })); a.download = name; a.click();
+}
+$("#btnViewDown").onclick = () => { if (viewing) downloadB64(viewing.name, viewing.img); };
+$("#btnViewClose").onclick = () => $("#mView").classList.add("hidden");
+$("#mView").onclick = e => { if (e.target.id === "mView") $("#mView").classList.add("hidden"); };
+$("#btnSubsClose").onclick = () => $("#mSubs").classList.add("hidden");
+$("#mSubs").onclick = e => { if (e.target.id === "mSubs") $("#mSubs").classList.add("hidden"); };
+$("#btnSubsZip").onclick = async () => {
+  const d = subsView.data || {}, c = subsView.c;
+  if (!subTotal(d)) { toast("아직 제출물이 없어요."); return; }
+  if (typeof JSZip === "undefined") { toast("압축 도구를 불러오지 못했어요. 사진을 하나씩 내려받아 주세요."); return; }
+  const zip = new JSZip();
+  for (const [n, items] of Object.entries(d)) {
+    const nm = rosterOf(c)[n] || "";
+    Object.values(items || {}).sort((a, b) => (a.ts || 0) - (b.ts || 0)).forEach((it, i) => zip.file(subFileName(c, n, nm, i + 1, it), it.img, { base64: true }));
+  }
+  const blob = await zip.generateAsync({ type: "blob" });
+  const t = new Date(subsView.sid || now()), p = x => String(x).padStart(2, "0");
+  const a = document.createElement("a"); a.href = URL.createObjectURL(blob);
+  a.download = `${GRADE}-${c} 제출물 ${t.getMonth() + 1}월${t.getDate()}일 ${p(t.getHours())}시${p(t.getMinutes())}분.zip`;
+  a.click();
+};
+
+/* 지난 제출물 (7일 보관) */
+const KEEP_MS = 7 * 24 * 3600 * 1000;
+async function cleanOldSubs(c) {
+  const idx = (await get(ref(db, `classes/${c}/subsIndex`))).val() || {};
+  for (const [sid, v] of Object.entries(idx)) {
+    if (now() - Number(v.startedAt || sid) > KEEP_MS) {
+      await remove(ref(db, `classes/${c}/subs/${sid}`)).catch(() => {});
+      await remove(ref(db, `classes/${c}/subsIndex/${sid}`)).catch(() => {});
+    }
+  }
+}
+$("#btnPastSubs").onclick = async () => {
+  const c = cur;
+  await cleanOldSubs(c).catch(() => {});
+  const idx = (await get(ref(db, `classes/${c}/subsIndex`))).val() || {};
+  const box = $("#pastList"); box.innerHTML = "";
+  const list = Object.entries(idx).sort((a, b) => Number(b[0]) - Number(a[0]));
+  if (!list.length) box.innerHTML = '<div class="muted">최근 7일 동안 받은 제출물이 없어요.</div>';
+  for (const [sid, v] of list) {
+    const row = document.createElement("div"); row.className = "list-item";
+    const sp = document.createElement("span"); sp.className = "grow";
+    sp.textContent = `${new Date(Number(v.startedAt || sid)).toLocaleString("ko-KR", { month: "long", day: "numeric", weekday: "short", hour: "2-digit", minute: "2-digit" })} · ${v.teacherName || ""} · ${v.count || 0}개`;
+    const btn = document.createElement("button"); btn.textContent = "열기";
+    btn.onclick = async () => {
+      const data = (await get(ref(db, `classes/${c}/subs/${sid}`))).val() || {};
+      Object.assign(subsView, { c, sid: Number(sid), data, live: false, title: `📥 ${GRADE}학년 ${c}반 제출물 · ${sp.textContent}` });
+      $("#mPast").classList.add("hidden");
+      renderSubs(); $("#mSubs").classList.remove("hidden");
+    };
+    row.append(sp, btn); box.appendChild(row);
+  }
+  $("#mPast").classList.remove("hidden");
+};
+$("#btnPastClose").onclick = () => $("#mPast").classList.add("hidden");
+$("#mPast").onclick = e => { if (e.target.id === "mPast") $("#mPast").classList.add("hidden"); };
+
+/* 자동 종료·타이머 */
+setInterval(() => {
+  if (!me) return;
+  for (const c of CLASSES) {
+    const s = sessions[c];
+    if (s && s.active && s.teacher === me.email && s.endsAt <= now()) {
+      endSession(c, true).then(() => { if (String(c) === String(cur)) showReport(c); }).catch(() => {});
+    }
+  }
+  if (cur && isMine(sessions[cur])) { renderControls(sessions[cur]); renderGrid(); }
+  else if (cur && !$("#secIdle").classList.contains("hidden")) renderIdle();
+}, 1000);
+
+/* ───────── 실시간 보기 ───────── */
+function openLive(n) {
+  const s = sessions[cur]; if (!isMine(s)) return;
+  liveNum = n;
+  const name = rosterOf(cur)[n] || (statuses[n] && statuses[n].name) || "";
+  $("#liveTitle").textContent = `${n}번 ${name}`;
+  const th = thumbs[n];
+  $("#liveImg").src = th && th.img ? "data:image/jpeg;base64," + th.img : "";
+  fillLiveMsgRow(n);
+  updateLiveNoCap();
+  $("#mLive").classList.remove("hidden");
+  update(sref(), { liveNum: String(n) });
+  if (liveUnsub) liveUnsub();
+  liveUnsub = onValue(ref(db, `classes/${cur}/live/${n}`), snap => {
+    const v = snap.val();
+    if (v && v.img && v.ts >= s.startedAt) {
+      $("#liveImg").src = "data:image/jpeg;base64," + v.img;
+      if (!$("#presenter").classList.contains("hidden")) $("#presImg").src = $("#liveImg").src;
+    }
+  });
+}
+function updateLiveNoCap() {
+  const st = liveNum && statuses[liveNum];
+  const off = !!(st && st.perm && st.perm.capture === false);
+  $("#liveNoCap").classList.toggle("hidden", !off);
+  $("#liveNoCap").style.display = off ? "flex" : "none";
+}
+setInterval(() => { if (liveNum) updateLiveNoCap(); }, 2000);
+$("#btnLiveCapReq").onclick = () => { update(sref(), { captureReq: now() }); toast("화면 공유 요청을 보냈어요. 학생이 「전체 화면 → 시작」을 누르면 보여요.", 4000); };
+function closeLive(write = true) {
+  closePresenter();
+  if (liveUnsub) { liveUnsub(); liveUnsub = null; }
+  if (liveNum && write && cur && isMine(sessions[cur])) update(sref(), { liveNum: null });
+  liveNum = null;
+  $("#mLive").classList.add("hidden");
+}
+$("#btnLiveClose").onclick = () => closeLive(true);
+$("#mLive").onclick = e => { if (e.target.id === "mLive") closeLive(true); };
+document.addEventListener("keydown", e => { if (e.key === "Escape") { closeLive(true); $("#mAdmin").classList.add("hidden"); $("#mHelp").classList.add("hidden"); $("#mMsg").classList.add("hidden"); $("#mAllow").classList.add("hidden"); $("#mReport").classList.add("hidden"); $("#mSubs").classList.add("hidden"); $("#mView").classList.add("hidden"); $("#mPast").classList.add("hidden"); } });
+
+/* ───────── 관리 ───────── */
+$("#btnAdmin").onclick = () => { $("#mAdmin").classList.remove("hidden"); openAdminTab("roster"); };
+$("#btnHelp").onclick = () => $("#mHelp").classList.remove("hidden");
+$("#btnHelpClose").onclick = () => $("#mHelp").classList.add("hidden");
+$("#mHelp").onclick = e => { if (e.target.id === "mHelp") $("#mHelp").classList.add("hidden"); };
+$("#btnAdminClose").onclick = () => $("#mAdmin").classList.add("hidden");
+document.querySelectorAll("[data-at]").forEach(b => b.onclick = () => openAdminTab(b.dataset.at));
+function openAdminTab(t) {
+  document.querySelectorAll("[data-at]").forEach(b => b.classList.toggle("on", b.dataset.at === t));
+  document.querySelectorAll("[data-ap]").forEach(p => p.classList.toggle("hidden", p.dataset.ap !== t));
+  if (t === "roster") loadRosterText();
+  if (t === "teachers") watchTeachers();
+  if (t === "devices") loadDevices();
+  if (t === "guide") drawQr();
+}
+for (const id of ["#rosterCls", "#devCls"]) {
+  $(id).innerHTML = CLASSES.map(c => `<option value="${c}">${GRADE}학년 ${c}반</option>`).join("");
+}
+$("#rosterCls").insertAdjacentHTML("afterbegin", `<option value="all">전체 반 한꺼번에 (반 번호 이름)</option>`);
+$("#rosterCls").value = String(CLASSES[0]);
+$("#rosterCls").onchange = loadRosterText;
+function loadRosterText() {
+  const c = $("#rosterCls").value;
+  if (c === "all") {
+    const lines = [];
+    let total = 0;
+    for (const k of CLASSES) {
+      const r = rosterOf(k);
+      for (const n of Object.keys(r).map(Number).sort((a, b) => a - b)) { lines.push(`${k} ${n} ${r[n]}`); total++; }
+    }
+    $("#rosterText").value = lines.join("\n");
+    $("#rosterText").placeholder = "3 1 김철수\n3 2 이영희\n4 1 박민수   ← 한 줄에 「반 번호 이름」";
+    $("#rosterInfo").textContent = total ? `현재 전체 ${total}명` : "아직 명단 없음";
+    return;
+  }
+  $("#rosterText").placeholder = "1 김철수\n2 이영희\n3 박민수";
+  const r = rosterOf(c);
+  $("#rosterText").value = Object.keys(r).map(Number).sort((a, b) => a - b).map(n => `${n} ${r[n]}`).join("\n");
+  $("#rosterInfo").textContent = Object.keys(r).length ? `현재 ${Object.keys(r).length}명` : "아직 명단 없음";
+}
+async function saveAllRosters() {
+  const byCls = {}, bad = [];
+  let count = 0;
+  for (const line of $("#rosterText").value.split(/\r?\n/)) {
+    const L = line.trim(); if (!L) continue;
+    const m = /^(\d{1,2})(?:\s*반\s*|\s*[\-.,)]\s*|\s+)(\d{1,2})\s*[.)\-:,번]?\s*([^\d\s].*)$/.exec(L);
+    if (!m || !CLASSES.includes(Number(m[1]))) { bad.push(L); continue; }
+    const c = m[1], n = String(Number(m[2])), nm = norm(m[3]);
+    if (Number(n) < 1 || Number(n) > MAX_NUM || !nm) { bad.push(L); continue; }
+    (byCls[c] = byCls[c] || {})[n] = nm;
+    count++;
+  }
+  if (bad.length) { toast("이 줄을 읽지 못했어요: " + bad.slice(0, 3).join(" / "), 5000); return; }
+  const cs = Object.keys(byCls).sort();
+  if (!cs.length) { toast("명단이 비어 있어요."); return; }
+  const summary = cs.map(c => `${c}반 ${Object.keys(byCls[c]).length}명`).join(", ");
+  if (!confirm(`${summary} (총 ${count}명)을 저장할까요?\n적힌 반의 기존 명단은 이 내용으로 바뀌어요.`)) return;
+  for (const c of cs) {
+    const hashes = {};
+    for (const n of Object.keys(byCls[c])) hashes[n] = await sha256(`${c}|${n}|${byCls[c][n]}`);
+    await set(ref(db, `rosters/${c}`), byCls[c]);
+    await set(ref(db, `rosterHash/${c}`), hashes);
+  }
+  toast(`저장했어요: ${summary}`, 4000); loadRosterText();
+}
+$("#btnRosterSave").onclick = async () => {
+  const c = $("#rosterCls").value;
+  if (c === "all") return saveAllRosters();
+  // 「반 번호 이름」 형식(맨 앞 숫자 두 개)이면 선택된 반과 상관없이 전체 저장으로 처리
+  const filled = $("#rosterText").value.split(/\r?\n/).map(x => x.trim()).filter(Boolean);
+  if (filled.length && filled.every(L => /^\d\s*[반\-.,)]?\s*\d{1,2}\s*[.)\-:,번]?\s*[^\d\s]/.test(L))) return saveAllRosters();
+  const names = {}, hashes = {}, bad = [];
+  for (const line of $("#rosterText").value.split(/\r?\n/)) {
+    const L = line.trim(); if (!L) continue;
+    const m = /^(\d{1,2})\s*[.)\-:,번]?\s*([^\d\s].*)$/.exec(L);
+    if (!m) { bad.push(L); continue; }
+    const n = String(Number(m[1])), nm = norm(m[2]);
+    if (Number(n) < 1 || Number(n) > MAX_NUM || !nm) { bad.push(L); continue; }
+    names[n] = nm;
+    hashes[n] = await sha256(`${c}|${n}|${nm}`);
+  }
+  if (bad.length) { toast("이 줄을 읽지 못했어요: " + bad.slice(0, 3).join(" / "), 5000); return; }
+  if (!Object.keys(names).length) { toast("명단이 비어 있어요."); return; }
+  if (!confirm(`${GRADE}학년 ${c}반 명단 ${Object.keys(names).length}명을 저장할까요? (기존 명단은 바뀌어요)`)) return;
+  await set(ref(db, `rosters/${c}`), names);
+  await set(ref(db, `rosterHash/${c}`), hashes);
+  toast("저장했어요."); loadRosterText();
+};
+
+let tUnsub = null;
+function watchTeachers() {
+  if (tUnsub) return;
+  tUnsub = onValue(ref(db, "config"), s => {
+    const cfg = s.val() || {}, ts = cfg.teachers || {}, ad = cfg.admins || {};
+    const box = $("#tList"); box.innerHTML = "";
+    const head = document.createElement("div"); head.className = "list-item";
+    head.innerHTML = `<span class="grow"><b></b> <span class="muted"></span></span><span class="muted">처음 관리자</span>`;
+    head.querySelector("b").textContent = (cfg.owner && cfg.owner.email) || "";
+    box.appendChild(head);
+    for (const k of Object.keys(ts)) {
+      const t = ts[k]; const row = document.createElement("div"); row.className = "list-item";
+      const sp = document.createElement("span"); sp.className = "grow";
+      const b = document.createElement("b"); b.textContent = t.name || ""; const m = document.createElement("span"); m.className = "muted"; m.textContent = "  " + (t.email || k.replace(/,/g, "."));
+      sp.append(b, m); row.appendChild(sp);
+      if (ad[k]) { const a = document.createElement("span"); a.className = "badge o"; a.textContent = "관리자"; row.appendChild(a); }
+      const del = document.createElement("button"); del.textContent = "삭제";
+      del.onclick = async () => { if (!confirm(`${t.name || t.email} 선생님을 삭제할까요?`)) return; await remove(ref(db, `config/teachers/${k}`)); await remove(ref(db, `config/admins/${k}`)); };
+      row.appendChild(del); box.appendChild(row);
+    }
+  });
+}
+$("#btnTAdd").onclick = async () => {
+  const email = $("#tEmail").value.trim().toLowerCase(), name = $("#tName").value.trim();
+  if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) { toast("이메일을 확인해 주세요."); return; }
+  const k = ekey(email);
+  await set(ref(db, `config/teachers/${k}`), { email, name: name || email });
+  if ($("#tAdmin").checked) await set(ref(db, `config/admins/${k}`), true);
+  $("#tEmail").value = ""; $("#tName").value = ""; $("#tAdmin").checked = false;
+  toast("추가했어요. 같은 주소로 들어와 그 계정으로 로그인하면 돼요.");
+};
+
+$("#btnPinSave").onclick = async () => {
+  const p = $("#pinNew").value.trim();
+  if (!/^\d{4,8}$/.test(p)) { toast("숫자 4~8자리로 정해 주세요."); return; }
+  await set(ref(db, "config/pinHash"), await sha256("pin|" + p));
+  $("#pinNew").value = ""; $("#pinInfo").textContent = "저장했어요. 학생 태블릿 선생님 메뉴에서 이 비밀번호를 쓰세요.";
+};
+
+/* 🗓️ 새 학년 준비 */
+$("#btnYearBackup").onclick = async () => {
+  const ro = (await get(ref(db, "rosters"))).val() || {};
+  const rows = [["반", "번호", "이름"]];
+  for (const c of Object.keys(ro).sort((a, b) => a - b))
+    for (const n of Object.keys(ro[c] || {}).sort((a, b) => a - b)) rows.push([c, n, ro[c][n]]);
+  if (rows.length === 1) { toast("저장된 명단이 없어요."); return; }
+  const csv = "\ufeff" + rows.map(r => r.map(v => `"${String(v).replace(/"/g, '""')}"`).join(",")).join("\r\n");
+  const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([csv], { type: "text/csv" }));
+  const d0 = new Date(), sy = d0.getMonth() < 2 ? d0.getFullYear() - 1 : d0.getFullYear();
+  a.download = `${sy}학년도 ${GRADE}학년 명단.csv`; a.click();
+};
+$("#btnYearReset").onclick = async () => {
+  if ($("#yrConfirm").value.replace(/\s/g, "") !== "새학년") { toast("확인 칸에 「새 학년」이라고 적어 주세요."); return; }
+  const live = CLASSES.filter(c => sessions[c] && sessions[c].active && sessions[c].endsAt > now());
+  if (live.length && !confirm(`지금 ${live.map(c => c + "반").join(", ")} 수업이 진행 중이에요. 그래도 지울까요?`)) return;
+  if (!confirm("명단·태블릿 등록·기록·제출물을 모두 지울까요?\n되돌릴 수 없어요.")) return;
+  $("#yrInfo").textContent = "지우는 중…";
+  const paths = [];
+  const devs = (await get(ref(db, "devices"))).val() || {};
+  for (const uid of Object.keys(devs)) paths.push(`devices/${uid}`);
+  for (const c of CLASSES) for (const k of ["session", "status", "thumbs", "live", "events", "files", "fileData", "subs", "subsIndex"]) paths.push(`classes/${c}/${k}`);
+  paths.push("rosters", "rosterHash");
+  const ups = {}; for (const p of paths) ups[p] = null;
+  ups["config/yearResetAt"] = now();
+  try {
+    await update(ref(db), ups);
+  } catch (e) {
+    for (const p of paths) await remove(ref(db, p)).catch(() => {});
+    await set(ref(db, "config/yearResetAt"), now()).catch(() => {});
+  }
+  $("#yrConfirm").value = "";
+  $("#yrInfo").textContent = `다 지웠어요 (태블릿 ${Object.keys(devs).length}대 등록 해제). 새 학년이 되면 「반 명단」에 새 명단을 넣어 주세요.`;
+  toast("새 학년 준비가 끝났어요.", 4000);
+};
+
+$("#devCls").onchange = loadDevices;
+async function loadDevices() {
+  const c = $("#devCls").value;
+  const st = (await get(ref(db, `classes/${c}/status`))).val() || {};
+  const box = $("#devList"); box.innerHTML = "";
+  const nums = Object.keys(st).map(Number).sort((a, b) => a - b).map(String);
+  if (!nums.length) { box.innerHTML = '<div class="muted">아직 등록된 태블릿이 없어요.</div>'; return; }
+  for (const n of nums) {
+    const s = st[n]; const row = document.createElement("div"); row.className = "list-item";
+    const sp = document.createElement("span"); sp.className = "grow";
+    sp.textContent = `${n}번 ${s.name || ""} · ${s.model || ""} · 앱 ${s.ver || "?"} · 마지막 확인 ${s.seen ? ago(now() - s.seen) : "-"}`;
+    const del = document.createElement("button"); del.textContent = "등록 해제";
+    del.onclick = async () => {
+      if (!confirm(`${n}번 ${s.name || ""} 태블릿 등록을 해제할까요? (태블릿이 5분 안에 등록 화면으로 돌아가요)`)) return;
+      if (s.uid) await remove(ref(db, `devices/${s.uid}`)).catch(() => {});
+      await remove(ref(db, `classes/${c}/status/${n}`));
+      loadDevices();
+    };
+    row.append(sp, del); box.appendChild(row);
+  }
+}
+
+let qrDrawn = false;
+function drawQr() {
+  $("#apkUrlText").textContent = "내려받기 주소: " + APK_URL;
+  if (qrDrawn || typeof QRCode === "undefined") return;
+  new QRCode($("#qr"), { text: APK_URL, width: 220, height: 220 });
+  qrDrawn = true;
+}
+$("#btnPrint").onclick = () => printTarget(".print-target-guide");
+</script>
+</body>
+</html>

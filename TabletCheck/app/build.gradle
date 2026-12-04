@@ -1,0 +1,80 @@
+plugins {
+    id 'com.android.application'
+}
+
+// ★ 학교 설정 파일(저장소 맨 위 school-setup.js)에서 값을 읽어 앱에 넣어요
+def setupText = rootProject.file('../school-setup.js').exists() ? rootProject.file('../school-setup.js').getText('UTF-8') : ''
+// 같은 이름이 여러 번 있으면 마지막에 적힌 값을 써요 (예시를 안 지우고 아래에 붙여 넣어도 돼요)
+def lastMatch = { String pattern ->
+    def m = (setupText =~ pattern)
+    def v = ''
+    while (m.find()) { if (m.group(1)?.trim()) v = m.group(1).trim() }
+    return v
+}
+def pickStr = { String key, String fallback ->
+    def v = lastMatch(/(?m)^[^\/\n]*?\b${key}\s*:\s*["']([^"']*)["']/)
+    return v ?: fallback
+}
+def pickInt = { String key, int fallback ->
+    def v = lastMatch(/(?m)^[^\/\n]*?\b${key}\s*:\s*(\d+)/)
+    return v ? (v as int) : fallback
+}
+def q = { String v -> '"' + v.replace('\\', '\\\\').replace('"', '\\"') + '"' }
+
+android {
+    namespace 'kr.classguard.app'
+    compileSdk 34
+
+    buildFeatures { buildConfig true }
+
+    defaultConfig {
+        applicationId 'kr.classguard.app'
+        minSdk 26
+        targetSdk 34
+        versionCode 23
+        versionName '2.2'
+
+        buildConfigField 'String', 'FB_API_KEY', q(pickStr('apiKey', ''))
+        buildConfigField 'String', 'FB_DB_URL', q(pickStr('databaseURL', ''))
+        buildConfigField 'String', 'SCHOOL_NAME', q(pickStr('name', ''))
+        buildConfigField 'int', 'SCHOOL_GRADE', String.valueOf(pickInt('grade', 6))
+        buildConfigField 'int', 'SCHOOL_CLASSES', String.valueOf(pickInt('classCount', 5))
+        buildConfigField 'int', 'SCHOOL_MAX_NUM', String.valueOf(pickInt('maxNumber', 30))
+        // 갤럭시탭(ARM)용만 넣어 파일 크기 줄이기
+        ndk { abiFilters 'arm64-v8a', 'armeabi-v7a' }
+    }
+
+    // 서명키: 깃허브 Actions가 학교마다 처음 한 번 만들어 줘요 (KEYSTORE_FILE·KEYSTORE_PASS·KEYSTORE_ALIAS)
+    def ksFile = System.getenv('KEYSTORE_FILE')
+    signingConfigs {
+        main {
+            if (ksFile) {
+                storeFile file(ksFile)
+                storePassword System.getenv('KEYSTORE_PASS')
+                keyAlias(System.getenv('KEYSTORE_ALIAS') ?: 'classguard')
+                keyPassword System.getenv('KEYSTORE_PASS')
+            }
+        }
+    }
+
+    buildTypes {
+        debug {
+            if (ksFile) signingConfig signingConfigs.main
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_1_8
+        targetCompatibility JavaVersion.VERSION_1_8
+    }
+
+    lint {
+        abortOnError false
+        checkReleaseBuilds false
+    }
+}
+
+dependencies {
+    // 주소창 글자 인식 (태블릿 안에서만 동작하는 ML Kit, 모델 포함형)
+    implementation 'com.google.mlkit:text-recognition:16.0.1'
+}
