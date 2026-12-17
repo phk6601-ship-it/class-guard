@@ -25,3 +25,13 @@
 - **CC BY-NC 4.0** (출처 표시, 비영리) — 자세한 내용은 `LICENSE` 파일을 보세요.
 - 비영리 교육용으로 「있는 그대로」 제공돼요. **지원 의무가 없고**, 사용으로 생긴 문제에 대해 만든 사람은 책임지지 않아요.
 - 각 학교가 직접 운영하며 학생 정보 관리 책임도 각 학교에 있어요. 사용 전 **학교 승인**을 받고 **학생·학부모에게 안내**해 주세요.
+
+---
+
+## About
+
+**Class Guard** was created by **Park Hongkyun**, a 6th-grade teacher at **Gangbuk Elementary School in Daegu, Korea**, to help teachers manage student tablets during lessons — watching screens, blocking YouTube, AI and games, locking tablets, sending links and files, and collecting assignments.
+
+It was built in December 2026 for real classroom use and shared free of charge for non-commercial education (CC BY-NC 4.0). When you share or adapt it, please credit:
+
+> Park Hongkyun · Gangbuk Elementary School, Daegu, Korea · github.com/phk6601-ship-it/class-guard

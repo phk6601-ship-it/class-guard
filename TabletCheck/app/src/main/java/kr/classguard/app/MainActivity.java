@@ -115,7 +115,7 @@ public class MainActivity extends Activity {
         root.addView(doneView, margin());
 
         // 선생님 메뉴(비밀번호)는 없앴어요: 등록을 바꿀 때는 선생님 사이트 ⚙️ 관리 → 등록된 태블릿 → 「등록 해제」
-        TextView ver = text("수업 관리 앱 " + Store.version(this), 12, 0xFF9CA3AF, false);
+        TextView ver = text("수업 관리 앱 " + Store.version(this) + "\nMade by Park Hongkyun · Gangbuk Elementary School, Daegu", 12, 0xFF9CA3AF, false);
         ver.setGravity(Gravity.CENTER);
         root.addView(ver, margin());
         logView = text("", 12, 0xFF374151, false);
