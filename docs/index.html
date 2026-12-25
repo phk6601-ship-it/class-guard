@@ -771,9 +771,10 @@ function ensureLiveSubs(on) {
   if (!on) return;
   const c = cur, started = sessions[c].startedAt;
   ensureLiveSubs.unsub.push(onValue(ref(db, `classes/${c}/thumbs`), s => { thumbs = s.val() || {}; renderGrid(); }));
-  subsData = {};
+  subsData = {}; subsKey = `${c}/${started}`; subsNoted = 0;
   ensureLiveSubs.unsub.push(onValue(ref(db, `classes/${c}/subs/${started}`), s => {
     subsData = s.val() || {};
+    noteSubs(c, started);
     updateSubsButton();
     renderGrid();
     if (!$("#mSubs").classList.contains("hidden") && subsView.live) renderSubs();
@@ -1014,19 +1015,19 @@ function addEvent(who, msg, ts, live) {
 const sref = () => ref(db, `classes/${cur}/session`);
 async function startSession(observe = false) {
   try { actx = actx || new (window.AudioContext || window.webkitAudioContext)(); } catch {}
-  const t = now();
+  const t = now(), healCls = cur, prevSess = sessions[cur];
   await remove(ref(db, `classes/${cur}/events`)).catch(() => {});
   await remove(ref(db, `classes/${cur}/thumbs`)).catch(() => {});
   await remove(ref(db, `classes/${cur}/live`)).catch(() => {});
   await remove(ref(db, `classes/${cur}/files`)).catch(() => {});
   await remove(ref(db, `classes/${cur}/fileData`)).catch(() => {});
-  cleanOldSubs(cur).catch(() => {});
   await set(sref(), {
     active: true, teacher: me.email, teacherName: me.name,
     startedAt: t, endsAt: t + SESSION_MIN * 60000,
     lock: false, lockMsg: "", blockYt: !observe, blockAi: !observe, blockGame: !observe,
     allowOnly: false, allowApps: localStorage.getItem("cg_allow") || "", focus: false, noHand: true, handOn: false, submitOn: false, captureReq: 0
   });
+  healSubs(healCls, prevSess, t).catch(() => {}).then(() => cleanOldSubs(healCls)).catch(() => {});
   toast(observe ? "관찰 모드로 시작했어요. 막지 않고 화면과 사용 앱만 봐요. (연결까지 최대 30초)"
                 : "수업을 시작했어요. 태블릿이 연결되기까지 최대 30초쯤 걸려요.");
 }
@@ -1040,8 +1041,10 @@ $("#btnTakeover").onclick = () => {
 async function endSession(c, auto) {
   const ss = sessions[c];
   if (ss && ss.startedAt) {
-    const cnt = Object.values(subsData || {}).reduce((a, v) => a + Object.keys(v || {}).length, 0);
-    await set(ref(db, `classes/${c}/subsIndex/${ss.startedAt}`), { startedAt: ss.startedAt, endedAt: now(), teacherName: ss.teacherName || "", count: cnt }).catch(() => {});
+    const rec = { startedAt: ss.startedAt, endedAt: now(), teacherName: ss.teacherName || "" };
+    if (subsKey === `${c}/${ss.startedAt}`) rec.count = subTotal(subsData);
+    else rec.who = (await shallowKeys(`classes/${c}/subs/${ss.startedAt}`).catch(() => [])).length;
+    await update(ref(db, `classes/${c}/subsIndex/${ss.startedAt}`), rec).catch(() => {});
   }
   await update(ref(db, `classes/${c}/session`), { active: false, lock: false, liveNum: null, focus: false, endedAt: now() });
   await remove(ref(db, `classes/${c}/thumbs`)).catch(() => {});
@@ -1453,17 +1456,55 @@ $("#btnSubsZip").onclick = async () => {
 
 /* 지난 제출물 (7일 보관) */
 const KEEP_MS = 7 * 24 * 3600 * 1000;
+let subsKey = "", subsNoted = 0;
+/** 제출물 개수가 바뀔 때마다 목록에 적는다 (「수업 종료」를 안 눌러도 안 빠지게) */
+function noteSubs(c, started) {
+  const cnt = subTotal(subsData);
+  if (cnt === subsNoted) return;
+  const write = n => {
+    subsNoted = n;
+    const s = sessions[c] || {};
+    update(ref(db, `classes/${c}/subsIndex/${started}`), { startedAt: started, teacherName: s.teacherName || "", count: n }).catch(() => {});
+  };
+  if (cnt > 0) return write(cnt);
+  // 하나도 안 남았을 때: 새 학년 초기화로 지워진 것이면 다시 적지 않는다
+  setTimeout(() => {
+    if (subsKey === `${c}/${started}` && subTotal(subsData) === 0 && isMine(sessions[c]) && sessions[c].startedAt === started) write(0);
+  }, 1500);
+}
+/** 사진은 받지 않고 이름(키)만 읽는다 */
+async function shallowKeys(path) {
+  const u = auth.currentUser; if (!u) return [];
+  const base = String(FIREBASE_CONFIG.databaseURL).replace(/\/+$/, "");
+  const r = await fetch(`${base}/${path}.json?shallow=true&auth=${await u.getIdToken()}`);
+  if (!r.ok) throw new Error("HTTP " + r.status);
+  return Object.keys((await r.json()) || {});
+}
+/** 제출물은 있는데 목록에서 빠진 수업을 찾아 목록에 넣는다. 찾은 날부터 7일 동안 보관 */
+async function healSubs(c, prev, skipSid) {
+  const sids = await shallowKeys(`classes/${c}/subs`);
+  if (!sids.length) return;
+  const idx = (await get(ref(db, `classes/${c}/subsIndex`))).val() || {};
+  for (const sid of sids) {
+    if (idx[sid] || String(skipSid || "") === sid) continue;
+    const nums = await shallowKeys(`classes/${c}/subs/${sid}`);
+    if (!nums.length) continue;
+    const mine = prev && String(prev.startedAt) === sid;
+    await update(ref(db, `classes/${c}/subsIndex/${sid}`), { startedAt: Number(sid), teacherName: (mine && prev.teacherName) || "", who: nums.length, foundAt: now() });
+  }
+}
 async function cleanOldSubs(c) {
   const idx = (await get(ref(db, `classes/${c}/subsIndex`))).val() || {};
   for (const [sid, v] of Object.entries(idx)) {
-    if (now() - Number(v.startedAt || sid) > KEEP_MS) {
+    if (now() - Math.max(Number(v.startedAt || sid), Number(v.foundAt || 0)) > KEEP_MS) {
       await remove(ref(db, `classes/${c}/subs/${sid}`)).catch(() => {});
       await remove(ref(db, `classes/${c}/subsIndex/${sid}`)).catch(() => {});
     }
   }
 }
 $("#btnPastSubs").onclick = async () => {
-  const c = cur;
+  const c = cur, cs = sessions[c];
+  await healSubs(c, cs, isActive(cs) ? cs.startedAt : "").catch(() => {});
   await cleanOldSubs(c).catch(() => {});
   const idx = (await get(ref(db, `classes/${c}/subsIndex`))).val() || {};
   const box = $("#pastList"); box.innerHTML = "";
@@ -1472,7 +1513,7 @@ $("#btnPastSubs").onclick = async () => {
   for (const [sid, v] of list) {
     const row = document.createElement("div"); row.className = "list-item";
     const sp = document.createElement("span"); sp.className = "grow";
-    sp.textContent = `${new Date(Number(v.startedAt || sid)).toLocaleString("ko-KR", { month: "long", day: "numeric", weekday: "short", hour: "2-digit", minute: "2-digit" })} · ${v.teacherName || ""} · ${v.count || 0}개`;
+    sp.textContent = `${new Date(Number(v.startedAt || sid)).toLocaleString("ko-KR", { month: "long", day: "numeric", weekday: "short", hour: "2-digit", minute: "2-digit" })} · ${v.teacherName || "선생님 이름 모름"} · ${v.count == null && v.who ? v.who + "명 제출" : (v.count || 0) + "개"}`;
     const btn = document.createElement("button"); btn.textContent = "열기";
     btn.onclick = async () => {
       const data = (await get(ref(db, `classes/${c}/subs/${sid}`))).val() || {};
